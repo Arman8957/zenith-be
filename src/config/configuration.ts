@@ -32,6 +32,6 @@ export default () => ({
     password: process.env.SMTP_PASSWORD || '',
     from: process.env.SMTP_FROM || 'noreply@example.com',
   },
-  verificationUrl: process.env.VERIFICATION_URL || 'http://localhost:3000/verify',
-  resetPasswordUrl: process.env.RESET_PASSWORD_URL || 'http://localhost:3000/reset-password',
+  verificationUrl: process.env.VERIFICATION_URL || 'http://localhost:3000/api/v1/verify',
+  resetPasswordUrl: process.env.RESET_PASSWORD_URL || 'http://localhost:3000/api/v1/reset-password',
 });
