@@ -130,70 +130,145 @@ export class AuthService {
     return this.createSession(user.id, deviceInfo, ipAddress);
   }
 
-  async googleLogin(googleLoginDto: GoogleLoginDto) {
-    const { idToken, deviceInfo, ipAddress } = googleLoginDto;
+  // async googleLogin(googleLoginDto: GoogleLoginDto) {
+  //   const { idToken, deviceInfo, ipAddress } = googleLoginDto;
 
-    try {
-      // Verify Firebase ID token
-      const decodedToken = await this.firebaseService.verifyIdToken(idToken);
+  //   try {
+  //     // Verify Firebase ID token
+  //     const decodedToken = await this.firebaseService.verifyIdToken(idToken);
       
-      if (!decodedToken.email) {
-        throw new BadRequestException('Email is required');
-      }
+  //     if (!decodedToken.email) {
+  //       throw new BadRequestException('Email is required');
+  //     }
 
-      // Use type assertions to bypass TypeScript errors
-      let user = await this.prisma.user.findFirst({
-        where: {
-          OR: [
-            { googleId: decodedToken.uid },
-            { email: decodedToken.email },
-            // Use type assertion for firebaseUid
-            { firebaseUid: decodedToken.uid } as any,
-          ],
-        },
-      });
+  //     // Use type assertions to bypass TypeScript errors
+  //     let user = await this.prisma.user.findFirst({
+  //       where: {
+  //         OR: [
+  //           { googleId: decodedToken.uid },
+  //           { email: decodedToken.email },
+  //           // Use type assertion for firebaseUid
+  //           { firebaseUid: decodedToken.uid } as any,
+  //         ],
+  //       },
+  //     });
 
-      if (user) {
-        // Use type assertion for the data object
-        const updateData: any = {
-          googleId: decodedToken.uid,
-          emailVerified: true,
-          avatar: decodedToken.picture || user.avatar,
-          name: decodedToken.name || user.name,
-          lastLoginAt: new Date(),
-          lastActiveDate: new Date(),
-        };
+  //     if (user) {
+  //       // Use type assertion for the data object
+  //       const updateData: any = {
+  //         googleId: decodedToken.uid,
+  //         emailVerified: true,
+  //         avatar: decodedToken.picture || user.avatar,
+  //         name: decodedToken.name || user.name,
+  //         lastLoginAt: new Date(),
+  //         lastActiveDate: new Date(),
+  //       };
         
-        // Only add firebaseUid if the field exists
-        updateData.firebaseUid = decodedToken.uid;
+  //       // Only add firebaseUid if the field exists
+  //       updateData.firebaseUid = decodedToken.uid;
         
-        user = await this.prisma.user.update({
-          where: { id: user.id },
-          data: updateData,
-        });
-      } else {
-        // Create with type assertion
-        const createData: any = {
-          email: decodedToken.email,
-          googleId: decodedToken.uid,
-          firebaseUid: decodedToken.uid,
-          name: decodedToken.name || decodedToken.email.split('@')[0],
-          avatar: decodedToken.picture,
-          provider: AuthProvider.GOOGLE,
-          emailVerified: true,
-        };
+  //       user = await this.prisma.user.update({
+  //         where: { id: user.id },
+  //         data: updateData,
+  //       });
+  //     } else {
+  //       // Create with type assertion
+  //       const createData: any = {
+  //         email: decodedToken.email,
+  //         googleId: decodedToken.uid,
+  //         firebaseUid: decodedToken.uid,
+  //         name: decodedToken.name || decodedToken.email.split('@')[0],
+  //         avatar: decodedToken.picture,
+  //         provider: AuthProvider.GOOGLE,
+  //         emailVerified: true,
+  //       };
         
-        user = await this.prisma.user.create({
-          data: createData,
-        });
-      }
+  //       user = await this.prisma.user.create({
+  //         data: createData,
+  //       });
+  //     }
 
-      // Create session and generate tokens
-      return this.createSession(user.id, deviceInfo, ipAddress);
-    } catch (error: any) {
-      throw new UnauthorizedException(`Google login failed: ${error.message}`);
+  //     // Create session and generate tokens
+  //     return this.createSession(user.id, deviceInfo, ipAddress);
+  //   } catch (error: any) {
+  //     throw new UnauthorizedException(`Google login failed: ${error.message}`);
+  //   }
+  // }
+
+  async googleLogin(googleLoginDto: GoogleLoginDto) {
+  const { idToken, deviceInfo, ipAddress } = googleLoginDto;
+  
+  try {
+    // Verify Firebase ID token
+    const decodedToken = await this.firebaseService.verifyIdToken(idToken);
+    
+    if (!decodedToken.email) {
+      throw new BadRequestException('Email is required');
     }
+
+    // Log for debugging (remove in production)
+    console.log('Firebase token verified:', {
+      uid: decodedToken.uid,
+      email: decodedToken.email,
+      provider: decodedToken.firebase?.sign_in_provider,
+    });
+
+    let user = await this.prisma.user.findFirst({
+      where: {
+        OR: [
+          { googleId: decodedToken.uid },
+          { email: decodedToken.email },
+          { firebaseUid: decodedToken.uid } as any,
+        ],
+      },
+    });
+
+    if (user) {
+      const updateData: any = {
+        googleId: decodedToken.uid,
+        firebaseUid: decodedToken.uid,
+        emailVerified: true,
+        avatar: decodedToken.picture || user.avatar,
+        name: decodedToken.name || user.name,
+        lastLoginAt: new Date(),
+        lastActiveDate: new Date(),
+      };
+      
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: updateData,
+      });
+    } else {
+      const createData: any = {
+        email: decodedToken.email,
+        googleId: decodedToken.uid,
+        firebaseUid: decodedToken.uid,
+        name: decodedToken.name || decodedToken.email.split('@')[0],
+        avatar: decodedToken.picture,
+        provider: AuthProvider.GOOGLE,
+        emailVerified: true,
+      };
+      
+      user = await this.prisma.user.create({
+        data: createData,
+      });
+    }
+
+    return this.createSession(user.id, deviceInfo, ipAddress);
+  } catch (error: any) {
+    console.error(' Google login error:', error);
+    
+ 
+    if (error.code === 'auth/argument-error') {
+      throw new UnauthorizedException('Invalid Firebase token format');
+    }
+    if (error.code === 'auth/id-token-expired') {
+      throw new UnauthorizedException('Firebase token has expired');
+    }
+    
+    throw new UnauthorizedException(`Google login failed: ${error.message}`);
   }
+}
 
   async appleLogin(appleLoginDto: AppleLoginDto) {
     const { identityToken, email: providedEmail, user: userInfoString, deviceInfo, ipAddress } = appleLoginDto;
