@@ -57,6 +57,8 @@ model User {
   focusScore    Int       @default(0)
   streakDays    Int       @default(0)
   lastActiveDate DateTime?
+  unlockSessions  AppUnlockSession[]
+  dailyStats     DailyStats[]
   
   // Account Status
   isActive      Boolean   @default(true)
@@ -143,6 +145,7 @@ model RestrictedApp {
   appName         String
   iconUrl         String?
   isEnabled       Boolean @default(true)
+  unlockSessions  AppUnlockSession[]
   
   // Barrier settings
   barrierSeconds  Int     @default(10)
@@ -166,6 +169,64 @@ model RestrictedApp {
   @@index([userId, isEnabled])
   @@index([userId, todayUsageSec])
   @@map("restricted_apps")
+}
+
+model AppUnlockSession {
+  id                String   @id @default(cuid())
+  userId            String
+  restrictedAppId   String
+  
+  // Breathing exercise details
+  exerciseId        Int?
+  exerciseName      String
+  breathingDuration Int      // in seconds
+  
+  // Session tracking
+  unlockedAt        DateTime @default(now())
+  expiresAt         DateTime // Unlock duration (e.g., 30 mins)
+  isActive          Boolean  @default(true)
+  
+  // Stats
+  usageDuration     Int      @default(0) // Actual time spent in app
+  
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restrictedApp     RestrictedApp @relation(fields: [restrictedAppId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, isActive])
+  @@index([userId, restrictedAppId, isActive])
+  @@index([expiresAt])
+  @@map("app_unlock_sessions")
+}
+
+// ══════════════════════════════════════════════════════════════
+// 10. DAILY STATS – Track daily progress
+// ══════════════════════════════════════════════════════════════
+model DailyStats {
+  id                String   @id @default(cuid())
+  userId            String
+  date              DateTime @db.Date
+  
+  // Task completion
+  tasksCompleted    Int      @default(0)
+  tasksTotal        Int      @default(0)
+  
+  // App blocking stats
+  appsBlocked       Int      @default(0)
+  breathingExercises Int     @default(0)
+  totalBreathingTime Int     @default(0) // in seconds
+  
+  // Focus metrics
+  totalFocusTime    Int      @default(0) // in seconds
+  distractionCount  Int      @default(0)
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("daily_stats")
 }
 
 // ══════════════════════════════════════════════════════════════

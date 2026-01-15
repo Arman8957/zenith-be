@@ -12,6 +12,8 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { ValidationPipe } from './common/pipes/validation.pipe';
 import configuration from './config/configuration';
+import { AppBlockingModule } from './modules/app-blocking/app-blocking.module';
+import { TasksModule } from './modules/tasks/tasks.module';
 
 @Module({
   imports: [
@@ -34,6 +36,8 @@ import configuration from './config/configuration';
     FirebaseModule,
     EmailModule,
     AuthModule,
+    AppBlockingModule,
+    TasksModule,
   ],
   providers: [
 

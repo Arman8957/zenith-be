@@ -107,15 +107,15 @@ export class AuthController {
     );
   }
 
-//   @Post('logout')
-//   @UseGuards(JwtAuthGuard)
-//   @HttpCode(HttpStatus.OK)
-//   async logout(
-//     @CurrentUser() user: any,
-//     @Body() logoutDto: LogoutDto,
-//   ) {
-//     return this.authService.logout(logoutDto.sessionId || '', user.id);
-//   }
+  // @Post('logout')
+  // @UseGuards(JwtAuthGuard)
+  // @HttpCode(HttpStatus.OK)
+  // async logout(
+  //   @CurrentUser() user: any,
+  //   @Body() logoutDto: LogoutDto,
+  // ) {
+  //   return this.authService.logout(logoutDto.sessionId || '', user.id);
+  // }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
