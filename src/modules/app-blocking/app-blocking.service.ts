@@ -5,6 +5,7 @@ import { AddRestrictedAppDto } from './dto/add-restricted-app.dto';
 import { UpdateRestrictedAppDto } from './dto/update-restricted-app.dto';
 import { CompleteBreathingDto } from './dto/complete-breathing.dto';
 import { RecordAppUsageDto } from './dto/record-app-usage.dto';
+import { BulkAddRestrictedAppsDto } from './dto/bulk-add-restricted-apps.dto';
 
 @Injectable()
 export class AppBlockingService {
@@ -527,4 +528,107 @@ export class AppBlockingService {
       deactivated: result.count,
     };
   }
+
+
+  async bulkAddRestrictedApps(userId: string, dto: BulkAddRestrictedAppsDto) {
+  const { apps } = dto;
+
+  if (apps.length === 0) {
+    throw new BadRequestException('No apps provided');
+  }
+
+  // Get existing packageNames for this user (to skip duplicates)
+  const existing = await this.prisma.restrictedApp.findMany({
+    where: { userId },
+    select: { packageName: true },
+  });
+  const existingPackages = new Set(existing.map(e => e.packageName));
+
+  // Prepare records — skip already existing ones
+  const toCreate = apps
+    .filter(app => !existingPackages.has(app.packageName))
+    .map(app => ({
+      userId,
+      packageName: app.packageName,
+      appName: app.appName,
+      // platform: app.platform,           // ← add column to schema if you want to store it
+      iconUrl: null,                        // can be added later / from client
+      barrierSeconds: 10,                   // default
+      customMessage: null,
+      isEnabled: true,
+    }));
+
+  if (toCreate.length === 0) {
+    return {
+      added: 0,
+      skipped: apps.length,
+      message: 'All provided apps were already in the list',
+    };
+  }
+
+  // Bulk create
+  await this.prisma.restrictedApp.createMany({
+    data: toCreate,
+    skipDuplicates: true,   // extra safety (unique constraint must exist)
+  });
+
+  return {
+    added: toCreate.length,
+    skipped: apps.length - toCreate.length,
+    message: `Successfully added ${toCreate.length} new app(s)`,
+  };
+}
+
+async getBlockedAppsSimple(
+  userId: string,
+  page: number = 1,
+  limit: number = 20,
+) {
+  const skip = (page - 1) * limit;
+  const take = limit;
+
+  // Count total for pagination metadata
+  const total = await this.prisma.restrictedApp.count({
+    where: {
+      userId,
+      isEnabled: true,
+    },
+  });
+
+  const apps = await this.prisma.restrictedApp.findMany({
+    where: {
+      userId,
+      isEnabled: true,
+    },
+    select: {
+      id: true,               // useful for frontend (update/delete)
+      packageName: true,
+      appName: true,
+      // platform: true,      // if you added the field
+      iconUrl: true,
+      barrierSeconds: true,
+      isEnabled: true,
+      createdAt: true,
+    },
+    orderBy: [
+      { appName: 'asc' },
+    ],
+    skip,
+    take,
+  });
+
+  const totalPages = Math.ceil(total / limit);
+
+  return {
+    apps,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages,
+      hasNext: page < totalPages,
+      hasPrev: page > 1,
+    },
+  };
+}
 }

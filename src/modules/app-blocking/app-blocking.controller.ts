@@ -10,6 +10,7 @@ import {
   Query,
   UseGuards,
   Request,
+  BadRequestException,
 } from '@nestjs/common';
 
 import { AppBlockingService } from './app-blocking.service';
@@ -19,16 +20,22 @@ import { CheckAppAccessDto } from './dto/check-app-access.dto';
 import { CompleteBreathingDto } from './dto/complete-breathing.dto';
 import { RecordAppUsageDto } from './dto/record-app-usage.dto';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
+import { BulkAddRestrictedAppsDto } from './dto/bulk-add-restricted-apps.dto';
 
 @Controller('app-blocking')
 @UseGuards(JwtAuthGuard)
 export class AppBlockingController {
   constructor(private readonly appBlockingService: AppBlockingService) {}
 
-
   @Post('restricted-apps')
-  async addRestrictedApp(@Request() req, @Body() addRestrictedAppDto: AddRestrictedAppDto) {
-    return this.appBlockingService.addRestrictedApp(req.user.id, addRestrictedAppDto);
+  async addRestrictedApp(
+    @Request() req,
+    @Body() addRestrictedAppDto: AddRestrictedAppDto,
+  ) {
+    return this.appBlockingService.addRestrictedApp(
+      req.user.id,
+      addRestrictedAppDto,
+    );
   }
 
   @Get('restricted-apps')
@@ -39,7 +46,6 @@ export class AppBlockingController {
     const include = includeDisabled === 'true';
     return this.appBlockingService.getRestrictedApps(req.user.id, include);
   }
-
 
   @Put('restricted-apps/:id')
   async updateRestrictedApp(
@@ -55,49 +61,99 @@ export class AppBlockingController {
   }
 
   @Delete('restricted-apps/:id')
-  async deleteRestrictedApp(@Request() req, @Param('id') restrictedAppId: string) {
-    return this.appBlockingService.deleteRestrictedApp(req.user.id, restrictedAppId);
+  async deleteRestrictedApp(
+    @Request() req,
+    @Param('id') restrictedAppId: string,
+  ) {
+    return this.appBlockingService.deleteRestrictedApp(
+      req.user.id,
+      restrictedAppId,
+    );
   }
 
+  @Post('apps')
+  async bulkAddApps(@Request() req, @Body() dto: BulkAddRestrictedAppsDto) {
+    return this.appBlockingService.bulkAddRestrictedApps(req.user.id, dto);
+  }
+
+  @Get('apps')
+  async getApps(
+    @Request() req,
+    @Query('page') pageStr: string = '1',
+    @Query('limit') limitStr: string = '20',
+  ) {
+    const page = parseInt(pageStr, 10);
+    const limit = parseInt(limitStr, 10);
+
+    // Basic validation
+    if (isNaN(page) || page < 1) {
+      throw new BadRequestException('Page must be a positive integer');
+    }
+    if (isNaN(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException('Limit must be between 1 and 100');
+    }
+
+    return this.appBlockingService.getBlockedAppsSimple(
+      req.user.id,
+      page,
+      limit,
+    );
+  }
 
   @Post('check-access')
-  async checkAppAccess(@Request() req, @Body() checkAppAccessDto: CheckAppAccessDto) {
-    return this.appBlockingService.checkAppAccess(req.user.id, checkAppAccessDto.packageName);
+  async checkAppAccess(
+    @Request() req,
+    @Body() checkAppAccessDto: CheckAppAccessDto,
+  ) {
+    return this.appBlockingService.checkAppAccess(
+      req.user.id,
+      checkAppAccessDto.packageName,
+    );
   }
-
 
   @Get('breathing-exercises')
   async getBreathingExercises(
     @Request() req,
     @Query('restrictedAppId') restrictedAppId?: string,
   ) {
-    return this.appBlockingService.getBreathingExercises(req.user.id, restrictedAppId);
+    return this.appBlockingService.getBreathingExercises(
+      req.user.id,
+      restrictedAppId,
+    );
   }
 
- 
   @Post('complete-breathing')
   async completeBreathing(
     @Request() req,
     @Body() completeBreathingDto: CompleteBreathingDto,
   ) {
-    return this.appBlockingService.completeBreathing(req.user.id, completeBreathingDto);
+    return this.appBlockingService.completeBreathing(
+      req.user.id,
+      completeBreathingDto,
+    );
   }
 
- 
   @Post('record-usage')
-  async recordAppUsage(@Request() req, @Body() recordAppUsageDto: RecordAppUsageDto) {
-    return this.appBlockingService.recordAppUsage(req.user.id, recordAppUsageDto);
+  async recordAppUsage(
+    @Request() req,
+    @Body() recordAppUsageDto: RecordAppUsageDto,
+  ) {
+    return this.appBlockingService.recordAppUsage(
+      req.user.id,
+      recordAppUsageDto,
+    );
   }
-
 
   @Get('statistics')
   async getAppStatistics(
     @Request() req,
     @Query('restrictedAppId') restrictedAppId?: string,
   ) {
-    return this.appBlockingService.getAppStatistics(req.user.id, restrictedAppId);
+    return this.appBlockingService.getAppStatistics(
+      req.user.id,
+      restrictedAppId,
+    );
   }
-
 
   @Post('cleanup-sessions')
   async cleanupExpiredSessions() {
