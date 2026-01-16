@@ -9,47 +9,93 @@ import { CompleteTaskDto } from './dto/complete-task.dto';
 export class TasksService {
   constructor(private prisma: PrismaService) {}
 
+  // async createTask(userId: string, createTaskDto: CreateTaskDto) {
+  //   const { taskName, scheduledTime, frequency, customDays, notes, priority } = createTaskDto;
+
+  //   // Get today's date at midnight for consistency
+  //   const today = new Date();
+  //   today.setHours(0, 0, 0, 0);
+
+  //   // Check if task with same name already exists for today
+  //   const existingTask = await this.prisma.userTask.findUnique({
+  //     where: {
+  //       userId_taskName_date: {
+  //         userId,
+  //         taskName,
+  //         date: today,
+  //       },
+  //     },
+  //   });
+
+  //   if (existingTask) {
+  //     throw new BadRequestException('Task with this name already exists for today');
+  //   }
+
+  //   // Create the task
+  //   const task = await this.prisma.userTask.create({
+  //     data: {
+  //       userId,
+  //       taskName,
+  //       scheduledTime,
+  //       frequency: frequency || 'DAILY',
+  //       customDays: customDays || [],
+  //       notes,
+  //       priority: priority || 0,
+  //       date: today,
+  //     },
+  //   });
+
+  //   // Update daily stats
+  //   await this.updateDailyStats(userId, today);
+
+  //   return task;
+  // }
+
   async createTask(userId: string, createTaskDto: CreateTaskDto) {
-    const { taskName, scheduledTime, frequency, customDays, notes, priority } = createTaskDto;
+  const { taskName, scheduledTime, frequency, customDays, notes, priority } = createTaskDto;
+  
+  // FIXED: Use UTC date consistently
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
 
-    // Get today's date at midnight for consistency
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+  console.log('Creating task with date:', today.toISOString()); // Debug log
 
-    // Check if task with same name already exists for today
-    const existingTask = await this.prisma.userTask.findUnique({
-      where: {
-        userId_taskName_date: {
-          userId,
-          taskName,
-          date: today,
-        },
-      },
-    });
-
-    if (existingTask) {
-      throw new BadRequestException('Task with this name already exists for today');
-    }
-
-    // Create the task
-    const task = await this.prisma.userTask.create({
-      data: {
+  // Check if task with same name already exists for today
+  const existingTask = await this.prisma.userTask.findUnique({
+    where: {
+      userId_taskName_date: {
         userId,
         taskName,
-        scheduledTime,
-        frequency: frequency || 'DAILY',
-        customDays: customDays || [],
-        notes,
-        priority: priority || 0,
         date: today,
       },
-    });
+    },
+  });
 
-    // Update daily stats
-    await this.updateDailyStats(userId, today);
-
-    return task;
+  if (existingTask) {
+    throw new BadRequestException('Task with this name already exists for today');
   }
+
+  // Create the task
+  const task = await this.prisma.userTask.create({
+    data: {
+      userId,
+      taskName,
+      scheduledTime,
+      frequency: frequency || 'DAILY',
+      customDays: customDays || [],
+      notes,
+      priority: priority || 0,
+      date: today,
+    },
+  });
+
+  console.log('Task created:', task); // Debug log
+
+  // Update daily stats
+  await this.updateDailyStats(userId, today);
+
+  return task;
+}
 
 
   async getTasks(userId: string, date?: string, includeCompleted: boolean = true) {
@@ -170,24 +216,24 @@ export class TasksService {
     return updatedTask;
   }
 
-  async updateTask(userId: string, taskId: string, updateTaskDto: UpdateTaskDto) {
-    const task = await this.prisma.userTask.findUnique({
-      where: { id: taskId },
-    });
+  // async updateTask(userId: string, taskId: string, updateTaskDto: UpdateTaskDto) {
+  //   const task = await this.prisma.userTask.findUnique({
+  //     where: { id: taskId },
+  //   });
 
-    if (!task) {
-      throw new NotFoundException('Task not found');
-    }
+  //   if (!task) {
+  //     throw new NotFoundException('Task not found');
+  //   }
 
-    if (task.userId !== userId) {
-      throw new BadRequestException('You do not have permission to update this task');
-    }
+  //   if (task.userId !== userId) {
+  //     throw new BadRequestException('You do not have permission to update this task');
+  //   }
 
-    return this.prisma.userTask.update({
-      where: { id: taskId },
-      data: updateTaskDto,
-    });
-  }
+  //   return this.prisma.userTask.update({
+  //     where: { id: taskId },
+  //     data: updateTaskDto,
+  //   });
+  // }
 
  
   async deleteTask(userId: string, taskId: string) {
@@ -327,4 +373,152 @@ export class TasksService {
       },
     });
   }
+
+
+  // Add this method to get a single task
+async getTask(userId: string, taskId: string) {
+  const task = await this.prisma.userTask.findUnique({
+    where: { id: taskId },
+  });
+
+  if (!task) {
+    throw new NotFoundException('Task not found');
+  }
+
+  if (task.userId !== userId) {
+    throw new BadRequestException('You do not have permission to view this task');
+  }
+
+  return task;
+}
+
+// Update the existing updateTask method to be more comprehensive
+async updateTask(userId: string, taskId: string, updateTaskDto: UpdateTaskDto) {
+  const task = await this.prisma.userTask.findUnique({
+    where: { id: taskId },
+  });
+
+  if (!task) {
+    throw new NotFoundException('Task not found');
+  }
+
+  if (task.userId !== userId) {
+    throw new BadRequestException('You do not have permission to update this task');
+  }
+
+  // If taskName is being changed, check if it conflicts with existing tasks
+  if (updateTaskDto.taskName && updateTaskDto.taskName !== task.taskName) {
+    const taskDate = new Date(task.date);
+    taskDate.setHours(0, 0, 0, 0);
+
+    const existingTask = await this.prisma.userTask.findUnique({
+      where: {
+        userId_taskName_date: {
+          userId,
+          taskName: updateTaskDto.taskName,
+          date: taskDate,
+        },
+      },
+    });
+
+    if (existingTask && existingTask.id !== taskId) {
+      throw new BadRequestException('A task with this name already exists for this date');
+    }
+  }
+
+  // Update the task
+  const updatedTask = await this.prisma.userTask.update({
+    where: { id: taskId },
+    data: {
+      ...(updateTaskDto.taskName !== undefined && { taskName: updateTaskDto.taskName }),
+      ...(updateTaskDto.scheduledTime !== undefined && { scheduledTime: updateTaskDto.scheduledTime }),
+      ...(updateTaskDto.frequency !== undefined && { frequency: updateTaskDto.frequency }),
+      ...(updateTaskDto.customDays !== undefined && { customDays: updateTaskDto.customDays }),
+      ...(updateTaskDto.notes !== undefined && { notes: updateTaskDto.notes }),
+      ...(updateTaskDto.priority !== undefined && { priority: updateTaskDto.priority }),
+    },
+  });
+
+  return updatedTask;
+}
+
+// Add method to get tasks by date range
+async getTasksByDateRange(userId: string, startDate: string, endDate: string) {
+  const start = new Date(startDate);
+  start.setHours(0, 0, 0, 0);
+
+  const end = new Date(endDate);
+  end.setHours(23, 59, 59, 999);
+
+  const tasks = await this.prisma.userTask.findMany({
+    where: {
+      userId,
+      date: {
+        gte: start,
+        lte: end,
+      },
+    },
+    orderBy: [
+      { date: 'desc' },
+      { isCompleted: 'asc' },
+      { priority: 'desc' },
+      { scheduledTime: 'asc' },
+    ],
+  });
+
+  // Group tasks by date
+  const tasksByDate = tasks.reduce((acc, task) => {
+    const dateKey = task.date.toISOString().split('T')[0];
+    if (!acc[dateKey]) {
+      acc[dateKey] = [];
+    }
+    acc[dateKey].push(task);
+    return acc;
+  }, {} as Record<string, typeof tasks>);
+
+  return {
+    tasks: tasksByDate,
+    totalTasks: tasks.length,
+    completedTasks: tasks.filter(t => t.isCompleted).length,
+  };
+}
+
+// Add method to get task history/analytics
+async getTaskHistory(userId: string, limit: number = 30) {
+  const endDate = new Date();
+  endDate.setHours(23, 59, 59, 999);
+
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - limit);
+  startDate.setHours(0, 0, 0, 0);
+
+  const dailyStats = await this.prisma.dailyStats.findMany({
+    where: {
+      userId,
+      date: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    orderBy: {
+      date: 'desc',
+    },
+  });
+
+  const totalCompleted = dailyStats.reduce((sum, stat) => sum + stat.tasksCompleted, 0);
+  const totalTasks = dailyStats.reduce((sum, stat) => sum + stat.tasksTotal, 0);
+  const averageCompletion = dailyStats.length > 0 
+    ? Math.round((totalCompleted / totalTasks) * 100) 
+    : 0;
+
+  return {
+    history: dailyStats,
+    summary: {
+      totalCompleted,
+      totalTasks,
+      averageCompletionRate: averageCompletion,
+      daysTracked: dailyStats.length,
+    },
+  };
+}
 }

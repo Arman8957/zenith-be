@@ -18,6 +18,7 @@ import { EmailService } from '../../common/email/email.service';
 import { TokenService } from './token.service';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { AuthProvider } from 'src/common/enums/auth-provider.enum';
+import { UpdateProfileDto } from './dto/update-rpofile.dto';
 
 
 @Injectable()
@@ -405,6 +406,105 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
   }
+
+  //=========================user profile=========================
+
+
+ // Add this method to your AuthService class
+
+async getProfile(userId: string) {
+  const user = await this.prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      avatar: true,
+      role: true,
+      isPremium: true,
+      premiumUntil: true,
+      trialEndsAt: true,
+      emailVerified: true,
+      provider: true,
+      focusScore: true,
+      streakDays: true,
+      lastActiveDate: true,
+      createdAt: true,
+      updatedAt: true,
+      lastLoginAt: true,
+    },
+  });
+
+  if (!user) {
+    throw new BadRequestException('User not found');
+  }
+
+  return user;
+}
+
+async updateProfile(userId: string, updateProfileDto: UpdateProfileDto) {
+  const { name, email, avatar } = updateProfileDto;
+
+  // If email is being updated, check if it's already taken
+  if (email) {
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser && existingUser.id !== userId) {
+      throw new ConflictException('Email is already in use');
+    }
+  }
+
+  // Update user profile
+  const updatedUser = await this.prisma.user.update({
+    where: { id: userId },
+    data: {
+      ...(name !== undefined && { name }),
+      ...(email !== undefined && { 
+        email, 
+        emailVerified: false // Reset email verification if email changes
+      }),
+      ...(avatar !== undefined && { avatar }),
+      updatedAt: new Date(),
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      avatar: true,
+      role: true,
+      isPremium: true,
+      premiumUntil: true,
+      trialEndsAt: true,
+      emailVerified: true,
+      provider: true,
+      focusScore: true,
+      streakDays: true,
+      lastActiveDate: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  // If email was changed, send verification email
+  if (email && email !== updatedUser.email) {
+    const token = this.tokenService.generateVerificationToken(userId);
+    await this.emailService.sendVerificationEmail(
+      updatedUser.email,
+      updatedUser.name || updatedUser.email.split('@')[0],
+      token,
+    );
+  }
+
+  return {
+    message: 'Profile updated successfully',
+    user: updatedUser,
+  };
+}
+
+
+  //==========================user profile =====================
 
   private async createSession(userId: string, deviceInfo?: string, ipAddress?: string) {
     // Create session

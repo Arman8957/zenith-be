@@ -9,6 +9,7 @@ import {
   Headers,
   UnauthorizedException,
   BadRequestException,
+  Patch,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
@@ -23,6 +24,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateProfileDto } from './dto/update-rpofile.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -117,6 +119,17 @@ export class AuthController {
   //   return this.authService.logout(logoutDto.sessionId || '', user.id);
   // }
 
+  // Add this new endpoint:
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async updateProfile(
+    @CurrentUser() user: any,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ) {
+    return this.authService.updateProfile(user.id, updateProfileDto);
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   async getProfile(@CurrentUser() user: any) {
@@ -129,6 +142,14 @@ export class AuthController {
       avatar: user.avatar,
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
+      premiumUntil: user.premiumUntil,
+      trialEndsAt: user.trialEndsAt,
+      provider: user.provider,
+      focusScore: user.focusScore,
+      streakDays: user.streakDays,
+      lastActiveDate: user.lastActiveDate,
+      updatedAt: user.updatedAt,
+      lastLoginAt: user.lastLoginAt,
     };
   }
 }

@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum, IsArray, IsInt, Min } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsArray, IsInt, Min, MaxLength, Max } from 'class-validator';
 import { TaskFrequency } from '@prisma/client';
 
 export class CreateTaskDto {
@@ -26,4 +26,39 @@ export class CreateTaskDto {
   @IsInt()
   @Min(0)
   priority?: number = 0;
+}
+
+
+
+export class UpdateTaskDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  taskName?: string;
+
+  @IsOptional()
+  @IsString()
+  scheduledTime?: string; 
+
+  @IsOptional()
+  @IsEnum(TaskFrequency)
+  frequency?: TaskFrequency;
+
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  customDays?: number[]; 
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  priority?: number; 
 }

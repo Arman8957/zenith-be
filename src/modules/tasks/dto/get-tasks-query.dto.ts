@@ -1,4 +1,4 @@
-import { IsOptional, IsDateString, IsBoolean } from 'class-validator';
+import { IsOptional, IsDateString, IsBoolean, IsString } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 export class GetTasksQueryDto {
@@ -10,4 +10,10 @@ export class GetTasksQueryDto {
   @Transform(({ value }) => value === 'true')
   @IsBoolean()
   includeCompleted?: boolean = true;
+}
+
+export class GetTaskDto {
+  @IsOptional()
+  @IsString()
+  taskId?: string;
 }
