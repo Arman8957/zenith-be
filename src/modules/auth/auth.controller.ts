@@ -25,6 +25,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateProfileDto } from './dto/update-rpofile.dto';
+import { LogoutDto } from './dto/logout.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -109,15 +110,15 @@ export class AuthController {
     );
   }
 
-  // @Post('logout')
-  // @UseGuards(JwtAuthGuard)
-  // @HttpCode(HttpStatus.OK)
-  // async logout(
-  //   @CurrentUser() user: any,
-  //   @Body() logoutDto: LogoutDto,
-  // ) {
-  //   return this.authService.logout(logoutDto.sessionId || '', user.id);
-  // }
+  @Post('logout')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async logout(
+    @CurrentUser() user: any,
+    @Body() logoutDto: LogoutDto,
+  ) {
+    return this.authService.logout(logoutDto.sessionId || '', user.id);
+  }
 
   // Add this new endpoint:
   @Patch('profile')

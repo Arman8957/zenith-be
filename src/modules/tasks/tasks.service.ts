@@ -244,6 +244,7 @@ export class TasksService {
     if (!task) {
       throw new NotFoundException('Task not found');
     }
+    console.log('Found task:', task);
 
     if (task.userId !== userId) {
       throw new BadRequestException('You do not have permission to delete this task');

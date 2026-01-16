@@ -53,7 +53,7 @@ export class TokenService {
       { sub: userId, type: 'password_reset' },
       {
         secret,
-        expiresIn: '1h',
+        expiresIn: '2h',
       },
     );
   }
