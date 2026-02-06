@@ -11,6 +11,7 @@ import {
   UseGuards,
   Request,
   BadRequestException,
+  Patch,
 } from '@nestjs/common';
 
 import { AppBlockingService } from './app-blocking.service';
@@ -21,6 +22,11 @@ import { CompleteBreathingDto } from './dto/complete-breathing.dto';
 import { RecordAppUsageDto } from './dto/record-app-usage.dto';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { BulkAddRestrictedAppsDto } from './dto/bulk-add-restricted-apps.dto';
+import {
+  AppPermissionsDto,
+  UpdateAppPermissionsDto,
+} from './dto/app-permissions.dto';
+import { PermissionPlatform } from '@prisma/client';
 
 @Controller('app-blocking')
 @UseGuards(JwtAuthGuard)
@@ -159,4 +165,42 @@ export class AppBlockingController {
   async cleanupExpiredSessions() {
     return this.appBlockingService.cleanupExpiredSessions();
   }
+
+  // ────────────────────────────────────────────────
+  //  PERMISSIONS
+  // ────────────────────────────────────────────────
+
+  @Post('permissions')
+  async upsertPermissions(@Request() req, @Body() dto: AppPermissionsDto) {
+    return this.appBlockingService.upsertAppPermissions(req.user.id, dto);
+  }
+
+  @Get('permissions')
+  async getCurrentPermissions(@Request() req) {
+    return this.appBlockingService.getLatestAppPermissions(req.user.id);
+  }
+
+  @Get('permissions/:platform')
+  async getPermissionsForPlatform(
+    @Request() req,
+    @Param('platform') platform: PermissionPlatform,
+  ) {
+    return this.appBlockingService.getPermissionsForPlatform(
+      req.user.id,
+      platform,
+    );
+  }
+// Controller
+@Patch('permissions/:id')
+async updatePermissions(
+  @Request() req,
+  @Param('id') id: string,
+  @Body() dto: UpdateAppPermissionsDto,
+) {
+  return this.appBlockingService.updateAppPermissions(
+    req.user.id,
+    id,           // pass the ID
+    dto,
+  );
+}
 }

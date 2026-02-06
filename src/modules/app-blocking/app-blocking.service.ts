@@ -1,21 +1,41 @@
 // src/modules/app-blocking/app-blocking.service.ts
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AddRestrictedAppDto } from './dto/add-restricted-app.dto';
 import { UpdateRestrictedAppDto } from './dto/update-restricted-app.dto';
 import { CompleteBreathingDto } from './dto/complete-breathing.dto';
 import { RecordAppUsageDto } from './dto/record-app-usage.dto';
 import { BulkAddRestrictedAppsDto } from './dto/bulk-add-restricted-apps.dto';
+import {
+  AppPermissionsDto,
+  UpdateAppPermissionsDto,
+} from './dto/app-permissions.dto';
+import { PermissionPlatform } from '@prisma/client';
 
 @Injectable()
 export class AppBlockingService {
   private readonly DEFAULT_UNLOCK_DURATION = 30 * 60 * 1000; // 30 minutes
+  private readonly PERMISSIONS_MODEL_NAME = 'AppPermission';
 
   constructor(private prisma: PrismaService) {}
 
-
-  async addRestrictedApp(userId: string, addRestrictedAppDto: AddRestrictedAppDto) {
-    const { packageName, appName, iconUrl, barrierSeconds, customMessage, isEnabled } = addRestrictedAppDto;
+  async addRestrictedApp(
+    userId: string,
+    addRestrictedAppDto: AddRestrictedAppDto,
+  ) {
+    const {
+      packageName,
+      appName,
+      iconUrl,
+      barrierSeconds,
+      customMessage,
+      isEnabled,
+    } = addRestrictedAppDto;
 
     // Check if app already exists
     const existingApp = await this.prisma.restrictedApp.findUnique({
@@ -28,7 +48,9 @@ export class AppBlockingService {
     });
 
     if (existingApp) {
-      throw new BadRequestException('This app is already in your restricted list');
+      throw new BadRequestException(
+        'This app is already in your restricted list',
+      );
     }
 
     return this.prisma.restrictedApp.create({
@@ -44,29 +66,24 @@ export class AppBlockingService {
     });
   }
 
- 
   async getRestrictedApps(userId: string, includeDisabled: boolean = false) {
     const where: any = { userId };
-    
+
     if (!includeDisabled) {
       where.isEnabled = true;
     }
 
     const apps = await this.prisma.restrictedApp.findMany({
       where,
-      orderBy: [
-        { isEnabled: 'desc' },
-        { appName: 'asc' },
-      ],
+      orderBy: [{ isEnabled: 'desc' }, { appName: 'asc' }],
     });
 
     return {
       apps,
       total: apps.length,
-      enabled: apps.filter(a => a.isEnabled).length,
+      enabled: apps.filter((a) => a.isEnabled).length,
     };
   }
-
 
   async updateRestrictedApp(
     userId: string,
@@ -82,7 +99,9 @@ export class AppBlockingService {
     }
 
     if (app.userId !== userId) {
-      throw new BadRequestException('You do not have permission to update this app');
+      throw new BadRequestException(
+        'You do not have permission to update this app',
+      );
     }
 
     return this.prisma.restrictedApp.update({
@@ -91,7 +110,6 @@ export class AppBlockingService {
     });
   }
 
- 
   async deleteRestrictedApp(userId: string, restrictedAppId: string) {
     const app = await this.prisma.restrictedApp.findUnique({
       where: { id: restrictedAppId },
@@ -102,7 +120,9 @@ export class AppBlockingService {
     }
 
     if (app.userId !== userId) {
-      throw new BadRequestException('You do not have permission to delete this app');
+      throw new BadRequestException(
+        'You do not have permission to delete this app',
+      );
     }
 
     await this.prisma.restrictedApp.delete({
@@ -111,7 +131,6 @@ export class AppBlockingService {
 
     return { message: 'Restricted app removed successfully' };
   }
-
 
   async checkAppAccess(userId: string, packageName: string) {
     // Step 1: Check if minimum tasks are completed
@@ -162,8 +181,10 @@ export class AppBlockingService {
     });
 
     if (activeSession) {
-      const remainingTime = Math.floor((activeSession.expiresAt.getTime() - Date.now()) / 1000);
-      
+      const remainingTime = Math.floor(
+        (activeSession.expiresAt.getTime() - Date.now()) / 1000,
+      );
+
       return {
         canAccess: true,
         reason: 'ACTIVE_SESSION',
@@ -188,7 +209,6 @@ export class AppBlockingService {
     };
   }
 
-
   async getBreathingExercises(userId: string, restrictedAppId?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -204,10 +224,7 @@ export class AppBlockingService {
 
     const exercises = await this.prisma.breathingExercise.findMany({
       where,
-      orderBy: [
-        { difficulty: 'asc' },
-        { duration: 'asc' },
-      ],
+      orderBy: [{ difficulty: 'asc' }, { duration: 'asc' }],
     });
 
     // Handle restrictedApp separately to avoid type issues
@@ -234,9 +251,12 @@ export class AppBlockingService {
     };
   }
 
- 
-  async completeBreathing(userId: string, completeBreathingDto: CompleteBreathingDto) {
-    const { restrictedAppId, exerciseId, breathingDuration } = completeBreathingDto;
+  async completeBreathing(
+    userId: string,
+    completeBreathingDto: CompleteBreathingDto,
+  ) {
+    const { restrictedAppId, exerciseId, breathingDuration } =
+      completeBreathingDto;
 
     // Verify restricted app exists and belongs to user
     const restrictedApp = await this.prisma.restrictedApp.findUnique({
@@ -267,12 +287,20 @@ export class AppBlockingService {
     });
 
     if (exercise.isPremium && !user?.isPremium) {
-      throw new ForbiddenException('This exercise requires premium subscription');
+      throw new ForbiddenException(
+        'This exercise requires premium subscription',
+      );
     }
 
     // Validate breathing duration (should be close to expected duration)
-    const expectedDuration = exercise.duration || (exercise.cycles * (exercise.inhale + exercise.hold + exercise.exhale + exercise.holdAfterExhale));
-    
+    const expectedDuration =
+      exercise.duration ||
+      exercise.cycles *
+        (exercise.inhale +
+          exercise.hold +
+          exercise.exhale +
+          exercise.holdAfterExhale);
+
     if (breathingDuration < expectedDuration * 0.8) {
       throw new BadRequestException('Breathing exercise completed too quickly');
     }
@@ -403,10 +431,9 @@ export class AppBlockingService {
     };
   }
 
-
   async getAppStatistics(userId: string, restrictedAppId?: string) {
     const where: any = { userId };
-    
+
     if (restrictedAppId) {
       where.id = restrictedAppId;
     }
@@ -439,7 +466,7 @@ export class AppBlockingService {
     });
 
     return {
-      apps: apps.map(app => ({
+      apps: apps.map((app) => ({
         ...app,
         todayUsageMinutes: Math.floor(app.todayUsageSec / 60),
         totalUsageMinutes: Math.floor(app.totalUsageSec / 60),
@@ -466,7 +493,7 @@ export class AppBlockingService {
       },
     });
 
-    const completedCount = tasks.filter(t => t.isCompleted).length;
+    const completedCount = tasks.filter((t) => t.isCompleted).length;
     const canUnlockApps = completedCount >= 5;
 
     return {
@@ -478,8 +505,10 @@ export class AppBlockingService {
     };
   }
 
-
-  private async updateDailyStatsForBreathing(userId: string, breathingDuration: number) {
+  private async updateDailyStatsForBreathing(
+    userId: string,
+    breathingDuration: number,
+  ) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -529,106 +558,249 @@ export class AppBlockingService {
     };
   }
 
-
   async bulkAddRestrictedApps(userId: string, dto: BulkAddRestrictedAppsDto) {
-  const { apps } = dto;
+    const { apps } = dto;
 
-  if (apps.length === 0) {
-    throw new BadRequestException('No apps provided');
-  }
+    if (apps.length === 0) {
+      throw new BadRequestException('No apps provided');
+    }
 
-  // Get existing packageNames for this user (to skip duplicates)
-  const existing = await this.prisma.restrictedApp.findMany({
-    where: { userId },
-    select: { packageName: true },
-  });
-  const existingPackages = new Set(existing.map(e => e.packageName));
+    // Get existing packageNames for this user (to skip duplicates)
+    const existing = await this.prisma.restrictedApp.findMany({
+      where: { userId },
+      select: { packageName: true },
+    });
+    const existingPackages = new Set(existing.map((e) => e.packageName));
 
-  // Prepare records — skip already existing ones
-  const toCreate = apps
-    .filter(app => !existingPackages.has(app.packageName))
-    .map(app => ({
-      userId,
-      packageName: app.packageName,
-      appName: app.appName,
-      // platform: app.platform,           // ← add column to schema if you want to store it
-      iconUrl: null,                        // can be added later / from client
-      barrierSeconds: 10,                   // default
-      customMessage: null,
-      isEnabled: true,
-    }));
+    // Prepare records — skip already existing ones
+    const toCreate = apps
+      .filter((app) => !existingPackages.has(app.packageName))
+      .map((app) => ({
+        userId,
+        packageName: app.packageName,
+        appName: app.appName,
+        // platform: app.platform,           // ← add column to schema if you want to store it
+        iconUrl: null, // can be added later / from client
+        barrierSeconds: 10, // default
+        customMessage: null,
+        isEnabled: true,
+      }));
 
-  if (toCreate.length === 0) {
+    if (toCreate.length === 0) {
+      return {
+        added: 0,
+        skipped: apps.length,
+        message: 'All provided apps were already in the list',
+      };
+    }
+
+    // Bulk create
+    await this.prisma.restrictedApp.createMany({
+      data: toCreate,
+      skipDuplicates: true, // extra safety (unique constraint must exist)
+    });
+
     return {
-      added: 0,
-      skipped: apps.length,
-      message: 'All provided apps were already in the list',
+      added: toCreate.length,
+      skipped: apps.length - toCreate.length,
+      message: `Successfully added ${toCreate.length} new app(s)`,
+    };
+  }
+  //================================app blocking
+
+  async getBlockedAppsSimple(
+    userId: string,
+    page: number = 1,
+    limit: number = 20,
+  ) {
+    const skip = (page - 1) * limit;
+    const take = limit;
+
+    // Count total for pagination metadata
+    const total = await this.prisma.restrictedApp.count({
+      where: {
+        userId,
+        isEnabled: true,
+      },
+    });
+
+    const apps = await this.prisma.restrictedApp.findMany({
+      where: {
+        userId,
+        isEnabled: true,
+      },
+      select: {
+        id: true, // useful for frontend (update/delete)
+        packageName: true,
+        appName: true,
+        // platform: true,      // if you added the field
+        iconUrl: true,
+        barrierSeconds: true,
+        isEnabled: true,
+        createdAt: true,
+      },
+      orderBy: [{ appName: 'asc' }],
+      skip,
+      take,
+    });
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      apps,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
     };
   }
 
-  // Bulk create
-  await this.prisma.restrictedApp.createMany({
-    data: toCreate,
-    skipDuplicates: true,   // extra safety (unique constraint must exist)
-  });
+  async upsertAppPermissions(userId: string, dto: AppPermissionsDto) {
+    const {
+      platform,
+      usageStats = false,
+      accessibility = false,
+      overlay = false,
+      notificationListener = false,
+      allGranted = false,
+    } = dto;
 
-  return {
-    added: toCreate.length,
-    skipped: apps.length - toCreate.length,
-    message: `Successfully added ${toCreate.length} new app(s)`,
-  };
-}
+    // Business rule – compute allGranted if possible
+    const computedAllGranted =
+      platform === PermissionPlatform.ANDROID
+        ? usageStats && accessibility && overlay
+        : allGranted;
 
-async getBlockedAppsSimple(
+    return this.prisma.appPermission.upsert({
+      where: {
+        userId_platform: { userId, platform },
+      },
+      create: {
+        userId,
+        platform,
+        usageStats,
+        accessibility,
+        overlay,
+        notificationListener,
+        allGranted: computedAllGranted,
+        lastUpdatedAt: new Date(),
+      },
+      update: {
+        usageStats,
+        accessibility,
+        overlay,
+        notificationListener,
+        allGranted: computedAllGranted,
+        lastUpdatedAt: new Date(),
+      },
+    });
+  }
+
+  async getLatestAppPermissions(userId: string) {
+    const records = await this.prisma.appPermission.findMany({
+      where: { userId },
+      orderBy: { lastUpdatedAt: 'desc' },
+    });
+
+    if (records.length === 0) {
+      return {
+        status: 'not_set',
+        permissions: {},
+        lastUpdatedAt: null,
+      };
+    }
+
+    // Return latest per platform (most clients care about latest record per platform)
+    const latestByPlatform = records.reduce(
+      (acc, curr) => {
+        if (
+          !acc[curr.platform] ||
+          curr.lastUpdatedAt > acc[curr.platform].lastUpdatedAt
+        ) {
+          acc[curr.platform] = curr;
+        }
+        return acc;
+      },
+      {} as Record<string, any>,
+    );
+
+    return {
+      status: 'ok',
+      permissions: latestByPlatform,
+      lastUpdatedAt: records[0].lastUpdatedAt, // most recent overall
+    };
+  }
+
+  async getPermissionsForPlatform(
+    userId: string,
+    platform: PermissionPlatform,
+  ) {
+    const record = await this.prisma.appPermission.findUnique({
+      where: {
+        userId_platform: { userId, platform },
+      },
+    });
+
+    if (!record) {
+      return {
+        platform,
+        exists: false,
+        permissions: null,
+        message: `No permissions configured for ${platform}`,
+      };
+    }
+
+    return {
+      platform,
+      exists: true,
+      permissions: {
+        usageStats: record.usageStats,
+        accessibility: record.accessibility,
+        overlay: record.overlay,
+        notificationListener: record.notificationListener,
+        allGranted: record.allGranted,
+        lastUpdatedAt: record.lastUpdatedAt,
+      },
+    };
+  }
+
+// Service – updated signature
+async updateAppPermissions(
   userId: string,
-  page: number = 1,
-  limit: number = 20,
+  permissionId: string,
+  dto: UpdateAppPermissionsDto,
 ) {
-  const skip = (page - 1) * limit;
-  const take = limit;
+  if (Object.keys(dto).length === 0) {
+    throw new BadRequestException('No fields provided for update');
+  }
 
-  // Count total for pagination metadata
-  const total = await this.prisma.restrictedApp.count({
-    where: {
-      userId,
-      isEnabled: true,
-    },
+  const existing = await this.prisma.appPermission.findUnique({
+    where: { id: permissionId },
   });
 
-  const apps = await this.prisma.restrictedApp.findMany({
-    where: {
-      userId,
-      isEnabled: true,
-    },
-    select: {
-      id: true,               // useful for frontend (update/delete)
-      packageName: true,
-      appName: true,
-      // platform: true,      // if you added the field
-      iconUrl: true,
-      barrierSeconds: true,
-      isEnabled: true,
-      createdAt: true,
-    },
-    orderBy: [
-      { appName: 'asc' },
-    ],
-    skip,
-    take,
+  if (!existing) {
+    throw new NotFoundException(`Permission record with id ${permissionId} not found`);
+  }
+
+  if (existing.userId !== userId) {
+    throw new ForbiddenException('You do not own this permission record');
+  }
+
+  const updateData: any = {};
+
+  if (dto.usageStats !== undefined) updateData.usageStats = dto.usageStats;
+  if (dto.accessibility !== undefined) updateData.accessibility = dto.accessibility;
+  if (dto.overlay !== undefined) updateData.overlay = dto.overlay;
+  if (dto.notificationListener !== undefined) updateData.notificationListener = dto.notificationListener;
+  if (dto.allGranted !== undefined) updateData.allGranted = dto.allGranted;
+
+  return this.prisma.appPermission.update({
+    where: { id: permissionId },
+    data: updateData,
   });
-
-  const totalPages = Math.ceil(total / limit);
-
-  return {
-    apps,
-    pagination: {
-      total,
-      page,
-      limit,
-      totalPages,
-      hasNext: page < totalPages,
-      hasPrev: page > 1,
-    },
-  };
 }
 }

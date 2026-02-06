@@ -1,11 +1,18 @@
-import { IsString, IsOptional, IsInt, Min, Max, IsBoolean } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsInt,
+  Min,
+  Max,
+  IsBoolean,
+} from 'class-validator';
 
 export class AddRestrictedAppDto {
   @IsString()
-  packageName: string;
+  packageName!: string;
 
   @IsString()
-  appName: string;
+  appName!: string;
 
   @IsOptional()
   @IsString()
