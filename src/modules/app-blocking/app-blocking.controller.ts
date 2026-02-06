@@ -199,7 +199,7 @@ async updatePermissions(
 ) {
   return this.appBlockingService.updateAppPermissions(
     req.user.id,
-    id,           // pass the ID
+    id,          
     dto,
   );
 }

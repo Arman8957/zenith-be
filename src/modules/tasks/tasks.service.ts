@@ -52,7 +52,7 @@ export class TasksService {
   // }
 
   async createTask(userId: string, createTaskDto: CreateTaskDto) {
-  const { taskName, scheduledTime, frequency, customDays, notes, priority } = createTaskDto;
+  const { taskName, scheduledTime, frequency, customDays, notes, priority, isEnabled } = createTaskDto;
   
   // FIXED: Use UTC date consistently
   const today = new Date();
@@ -86,6 +86,7 @@ export class TasksService {
       notes,
       priority: priority || 0,
       date: today,
+      isEnabled: isEnabled ?? true,
     },
   });
 
@@ -98,7 +99,7 @@ export class TasksService {
 }
 
 
-  async getTasks(userId: string, date?: string, includeCompleted: boolean = true) {
+  async getTasks(userId: string, date?: string, includeCompleted: boolean = true, onlyEnabled: boolean = true,) {
     const targetDate = date ? new Date(date) : new Date();
     targetDate.setHours(0, 0, 0, 0);
 
@@ -109,6 +110,10 @@ export class TasksService {
 
     if (!includeCompleted) {
       where.isCompleted = false;
+    }
+    
+    if(onlyEnabled) {
+      where.isEnabled = true;
     }
 
     const tasks = await this.prisma.userTask.findMany({
@@ -132,6 +137,7 @@ export class TasksService {
         completed: completedTasks,
         pending: totalTasks - completedTasks,
         completionPercentage,
+        
         canUnlockApps: completedTasks >= 5,
       },
     };
@@ -156,6 +162,11 @@ export class TasksService {
 
     if (task.isCompleted) {
       throw new BadRequestException('Task is already completed');
+    }
+
+    if(!task.isEnabled) {
+      throw new BadRequestException('This task is currently disabled');
+
     }
 
     // Mark task as completed
@@ -204,6 +215,7 @@ export class TasksService {
       where: { id: taskId },
       data: {
         isCompleted: false,
+        isEnabled: true,
         completedAt: null,
       },
     });
@@ -437,6 +449,7 @@ async updateTask(userId: string, taskId: string, updateTaskDto: UpdateTaskDto) {
       ...(updateTaskDto.customDays !== undefined && { customDays: updateTaskDto.customDays }),
       ...(updateTaskDto.notes !== undefined && { notes: updateTaskDto.notes }),
       ...(updateTaskDto.priority !== undefined && { priority: updateTaskDto.priority }),
+      ...(updateTaskDto.isEnabled !== undefined && { isEnabled: updateTaskDto.isEnabled})
     },
   });
 
