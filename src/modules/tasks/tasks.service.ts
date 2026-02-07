@@ -449,7 +449,8 @@ async updateTask(userId: string, taskId: string, updateTaskDto: UpdateTaskDto) {
       ...(updateTaskDto.customDays !== undefined && { customDays: updateTaskDto.customDays }),
       ...(updateTaskDto.notes !== undefined && { notes: updateTaskDto.notes }),
       ...(updateTaskDto.priority !== undefined && { priority: updateTaskDto.priority }),
-      ...(updateTaskDto.isEnabled !== undefined && { isEnabled: updateTaskDto.isEnabled})
+      ...(updateTaskDto.isEnabled !== undefined && { isEnabled: updateTaskDto.isEnabled}),
+      ...(updateTaskDto.isCompleted !== undefined && {isCompleted: updateTaskDto.isCompleted})
     },
   });
 

@@ -30,6 +30,12 @@ export class CreateTaskDto {
   @IsOptional()
   @IsBoolean()
   isEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isCompleted?: boolean;
+
+
 }
 
 
