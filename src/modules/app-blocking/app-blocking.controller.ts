@@ -190,17 +190,18 @@ export class AppBlockingController {
       platform,
     );
   }
-// Controller
-@Patch('permissions/:id')
-async updatePermissions(
-  @Request() req,
-  @Param('id') id: string,
-  @Body() dto: UpdateAppPermissionsDto,
-) {
-  return this.appBlockingService.updateAppPermissions(
-    req.user.id,
-    id,          
-    dto,
-  );
-}
+  // Controller
+  @Patch('permissions/:id')
+  async updatePermissions(
+    @Request() req,
+    @Param('id') id: string,
+    @Body() dto: UpdateAppPermissionsDto,
+  ) {
+    return this.appBlockingService.updateAppPermissions(req.user.id, id, dto);
+  }
+
+  @Delete('permissions/:id')
+  async deletePermissions(@Request() req, @Param('id') id: string) {
+    return this.appBlockingService.deleteAppPermissions(req.user.id, id);
+  }
 }

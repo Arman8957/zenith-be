@@ -768,39 +768,102 @@ export class AppBlockingService {
     };
   }
 
-// Service – updated signature
-async updateAppPermissions(
-  userId: string,
-  permissionId: string,
-  dto: UpdateAppPermissionsDto,
-) {
-  if (Object.keys(dto).length === 0) {
-    throw new BadRequestException('No fields provided for update');
+  // Service – updated signature
+  async updateAppPermissions(
+    userId: string,
+    permissionId: string,
+    dto: UpdateAppPermissionsDto,
+  ) {
+    if (Object.keys(dto).length === 0) {
+      throw new BadRequestException('No fields provided for update');
+    }
+
+    const existing = await this.prisma.appPermission.findUnique({
+      where: { id: permissionId },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(
+        `Permission record with id ${permissionId} not found`,
+      );
+    }
+
+    if (existing.userId !== userId) {
+      throw new ForbiddenException('You do not own this permission record');
+    }
+
+    const updateData: any = {};
+
+    if (dto.usageStats !== undefined) updateData.usageStats = dto.usageStats;
+    if (dto.accessibility !== undefined)
+      updateData.accessibility = dto.accessibility;
+    if (dto.overlay !== undefined) updateData.overlay = dto.overlay;
+    if (dto.notificationListener !== undefined)
+      updateData.notificationListener = dto.notificationListener;
+    if (dto.allGranted !== undefined) updateData.allGranted = dto.allGranted;
+
+    return this.prisma.appPermission.update({
+      where: { id: permissionId },
+      data: updateData,
+    });
   }
 
-  const existing = await this.prisma.appPermission.findUnique({
-    where: { id: permissionId },
-  });
+  async deleteAppPermissions(userId: string, permissionId: string) {
+    const permission = await this.prisma.appPermission.findUnique({
+      where: { id: permissionId },
+    });
 
-  if (!existing) {
-    throw new NotFoundException(`Permission record with id ${permissionId} not found`);
+    if (!permission) {
+      throw new NotFoundException(
+        `Permission record with ID ${permissionId} not found`,
+      );
+    }
+
+    if (permission.userId !== userId) {
+      throw new ForbiddenException(
+        'You do not have permission to delete this record',
+      );
+    }
+
+    await this.prisma.appPermission.delete({
+      where: { id: permissionId },
+    });
+
+    return {
+      message: 'Permission record deleted successfully',
+      deletedId: permissionId,
+      platform: permission.platform,
+    };
   }
 
-  if (existing.userId !== userId) {
-    throw new ForbiddenException('You do not own this permission record');
+  // Optional: Delete by platform (alternative if you prefer this style)
+  async deleteAppPermissionsByPlatform(
+    userId: string,
+    platform: PermissionPlatform,
+  ) {
+    const permission = await this.prisma.appPermission.findUnique({
+      where: {
+        userId_platform: {
+          userId,
+          platform,
+        },
+      },
+    });
+
+    if (!permission) {
+      throw new NotFoundException(
+        `No permission record found for platform ${platform}`,
+      );
+    }
+
+    await this.prisma.appPermission.delete({
+      where: { id: permission.id },
+    });
+
+    return {
+      message: 'Permission record deleted successfully',
+      deletedId: permission.id,
+      platform,
+    };
   }
-
-  const updateData: any = {};
-
-  if (dto.usageStats !== undefined) updateData.usageStats = dto.usageStats;
-  if (dto.accessibility !== undefined) updateData.accessibility = dto.accessibility;
-  if (dto.overlay !== undefined) updateData.overlay = dto.overlay;
-  if (dto.notificationListener !== undefined) updateData.notificationListener = dto.notificationListener;
-  if (dto.allGranted !== undefined) updateData.allGranted = dto.allGranted;
-
-  return this.prisma.appPermission.update({
-    where: { id: permissionId },
-    data: updateData,
-  });
-}
 }
