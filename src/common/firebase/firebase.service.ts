@@ -73,8 +73,13 @@ export class FirebaseService implements OnModuleInit {
         this.logger.log(' Using existing Firebase app instance');
       }
     } catch (error) {
-      this.logger.error(` Failed to initialize Firebase: ${error.message}`);
-      this.logger.error(`Stack: ${error.stack}`);
+      if (error instanceof Error) {
+        this.logger.error(`Failed to initialize Firebase: ${error.message}`);
+        this.logger.error(`Stack: ${error.stack}`);
+      } else {
+ 
+        this.logger.error(`Failed to initialize Firebase: ${String(error)}`);
+      }
       this.firebaseApp = null;
     }
   }
