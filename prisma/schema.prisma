@@ -33,6 +33,87 @@ enum PermissionPlatform {
   IOS
 }
 
+
+enum SubscriptionPlan {
+  FREE
+  PREMIUM_MONTHLY
+  PREMIUM_ANNUAL
+  LIFETIME
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIAL
+  EXPIRED
+  CANCELLED
+  GRACE_PERIOD
+  PAUSED
+  PENDING
+}
+
+enum PaymentProvider {
+  GOOGLE_PLAY
+  APPLE_APPSTORE
+  STRIPE
+  PROMOTIONAL
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+  CANCELLED
+  DISPUTED
+}
+
+enum TransactionType {
+  SUBSCRIPTION
+  ONE_TIME
+  RENEWAL
+  UPGRADE
+  REFUND
+}
+
+// Notification Enums
+enum NotificationType {
+  APP_REMINDER
+  TASK_REMINDER
+  STREAK_REMINDER
+  MINDFUL_PAUSE
+  FOCUS_WIND_DOWN
+  TASK_COMPLETION
+  MILESTONE
+  BREATHING_PROMPT
+  WEEKLY_REPORT
+  SUBSCRIPTION
+  PROMOTIONAL
+  SYSTEM
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum NotificationStatus {
+  SCHEDULED
+  SENT
+  DELIVERED
+  OPENED
+  DISMISSED
+  FAILED
+}
+
+enum NotificationChannel {
+  PUSH
+  IN_APP
+  BOTH
+}
+
+
 // Models (copy all your models here)
 // ══════════════════════════════════════════════════════════════
 // 1. USER – Auth + Premium + Role-Based Access
@@ -79,6 +160,20 @@ model User {
   sessions      Session[]
   auditLogs     AuditLog[]
   permissions    AppPermission[]
+
+  // Payment Relations
+  subscription           Subscription?
+  transactions           Transaction[]
+  freemiumUsage          FreemiumUsage?
+  promoRedemptions       PromoCodeRedemption[]
+
+   // Notification Relations
+  fcmTokens              FcmToken[]
+  notifications          Notification[]
+  notificationPrefs      NotificationPreference?
+  scheduledNotifications ScheduledNotification[]
+  announcementDismissals AnnouncementDismissal[]
+  
   
   @@index([email])
   @@index([isPremium])
@@ -342,4 +437,485 @@ model FeatureFlag {
   
   @@index([isEnabled])
   @@map("feature_flags")
+}
+
+
+// ══════════════════════════════════════════════════════════════
+// PAYMENT & SUBSCRIPTION MODELS
+// ══════════════════════════════════════════════════════════════
+
+model Subscription {
+  id                String              @id @default(cuid())
+  userId            String              @unique
+  
+  plan              SubscriptionPlan    @default(FREE)
+  status            SubscriptionStatus  @default(TRIAL)
+  provider          PaymentProvider?
+  
+  startedAt         DateTime            @default(now())
+  currentPeriodStart DateTime?
+  currentPeriodEnd  DateTime?
+  trialEndsAt       DateTime?           @default(dbgenerated("now() + interval '7 days'"))
+  cancelledAt       DateTime?
+  expiresAt         DateTime?
+  
+  autoRenew         Boolean             @default(true)
+  priceAmount       Decimal?            @db.Decimal(10, 2)
+  priceCurrency     String?             @default("USD")
+  
+  googlePlaySubId   String?             @unique
+  appleSubId        String?             @unique
+  googlePlayOrderId String?
+  appleTransactionId String?
+  
+  lastReceiptData   String?             @db.Text
+  lastVerifiedAt    DateTime?
+  
+  gracePeriodEndsAt DateTime?
+  
+  cancellationReason String?
+  metadata          Json?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]
+  
+  @@index([userId, status])
+  @@index([plan])
+  @@index([expiresAt])
+  @@index([googlePlaySubId])
+  @@index([appleSubId])
+  @@map("subscriptions")
+}
+
+model Transaction {
+  id                String              @id @default(cuid())
+  userId            String
+  subscriptionId    String?
+  
+  type              TransactionType
+  status            TransactionStatus   @default(PENDING)
+  provider          PaymentProvider
+  
+  amount            Decimal             @db.Decimal(10, 2)
+  currency          String              @default("USD")
+  
+  googlePlayOrderId String?             @unique
+  googlePlayPurchaseToken String?
+  appleTransactionId String?            @unique
+  appleOriginalTransactionId String?
+  
+  productId         String
+  productName       String?
+  
+  receiptData       String?             @db.Text
+  verifiedAt        DateTime?
+  verificationResponse Json?
+  
+  refundedAt        DateTime?
+  refundAmount      Decimal?            @db.Decimal(10, 2)
+  refundReason      String?
+  
+  metadata          Json?
+  errorMessage      String?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription      Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  promoRedemptions  PromoCodeRedemption[]
+  
+  @@index([userId])
+  @@index([subscriptionId])
+  @@index([status])
+  @@index([type])
+  @@index([googlePlayOrderId])
+  @@index([appleTransactionId])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model SubscriptionProduct {
+  id                Int                 @id @default(autoincrement())
+  
+  productId         String              @unique
+  plan              SubscriptionPlan
+  
+  googlePlayProductId String?           @unique
+  appleProductId    String?             @unique
+  
+  priceAmount       Decimal             @db.Decimal(10, 2)
+  priceCurrency     String              @default("USD")
+  
+  name              String
+  description       String?
+  features          Json
+  
+  billingPeriod     String?
+  trialDays         Int                 @default(7)
+  isActive          Boolean             @default(true)
+  
+  discountPercent   Int?
+  savingsText       String?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([plan, isActive])
+  @@index([googlePlayProductId])
+  @@index([appleProductId])
+  @@map("subscription_products")
+}
+
+model PromoCode {
+  id                String              @id @default(cuid())
+  code              String              @unique
+  
+  discountType      String
+  discountValue     Decimal?            @db.Decimal(10, 2)
+  
+  validFrom         DateTime            @default(now())
+  validUntil        DateTime?
+  maxUses           Int?
+  usedCount         Int                 @default(0)
+  
+  applicablePlans   SubscriptionPlan[]
+  minPurchaseAmount Decimal?            @db.Decimal(10, 2)
+  
+  isActive          Boolean             @default(true)
+  
+  description       String?
+  createdBy         String?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  redemptions       PromoCodeRedemption[]
+  
+  @@index([code, isActive])
+  @@index([validFrom, validUntil])
+  @@map("promo_codes")
+}
+
+model PromoCodeRedemption {
+  id                String              @id @default(cuid())
+  userId            String
+  promoCodeId       String
+  transactionId     String?
+  
+  discountAmount    Decimal             @db.Decimal(10, 2)
+  redeemedAt        DateTime            @default(now())
+  
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  promoCode         PromoCode           @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  transaction       Transaction?        @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  
+  @@unique([userId, promoCodeId])
+  @@index([userId])
+  @@index([promoCodeId])
+  @@map("promo_code_redemptions")
+}
+
+model FreemiumUsage {
+  id                String              @id @default(cuid())
+  userId            String              @unique
+  
+  restrictedAppsCount Int               @default(0)
+  maxRestrictedApps   Int               @default(3)
+  
+  tasksCreatedCount   Int               @default(0)
+  maxTasks            Int               @default(50)
+  
+  hasCustomTasks      Boolean           @default(false)
+  hasAdvancedAnalytics Boolean          @default(false)
+  hasBreathingLibrary Boolean           @default(false)
+  hasAdFree           Boolean           @default(false)
+  
+  lastCheckedAt       DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@map("freemium_usage")
+}
+
+model WebhookEvent {
+  id                String              @id @default(cuid())
+  
+  provider          PaymentProvider
+  eventType         String
+  eventId           String?             @unique
+  
+  payload           Json                @db.JsonB
+  
+  processed         Boolean             @default(false)
+  processedAt       DateTime?
+  processingError   String?             @db.Text
+  retryCount        Int                 @default(0)
+  
+  userId            String?
+  subscriptionId    String?
+  transactionId     String?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([provider, eventType])
+  @@index([processed])
+  @@index([createdAt])
+  @@index([userId])
+  @@map("webhook_events")
+}
+
+// ══════════════════════════════════════════════════════════════
+// NOTIFICATION MODELS
+// ══════════════════════════════════════════════════════════════
+
+model FcmToken {
+  id                String              @id @default(cuid())
+  userId            String
+  
+  token             String              @unique
+  platform          String
+  deviceId          String?
+  deviceName        String?
+  appVersion        String?
+  
+  isActive          Boolean             @default(true)
+  lastUsedAt        DateTime            @default(now())
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, isActive])
+  @@index([token])
+  @@map("fcm_tokens")
+}
+
+model NotificationPreference {
+  id                String              @id @default(cuid())
+  userId            String              @unique
+  
+  enableNotifications Boolean           @default(true)
+  enablePush        Boolean             @default(true)
+  enableInApp       Boolean             @default(true)
+  
+  appReminders      Boolean             @default(true)
+  taskGoals         Boolean             @default(true)
+  streakReminders   Boolean             @default(true)
+  mindfulPauses     Boolean             @default(true)
+  weeklyReports     Boolean             @default(true)
+  motivationalMessages Boolean          @default(true)
+  
+  quietHoursEnabled Boolean             @default(false)
+  quietHoursStart   String?
+  quietHoursEnd     String?
+  
+  maxDailyReminders Int                 @default(10)
+  breathingPromptInterval Int           @default(120)
+  
+  soundEnabled      Boolean             @default(true)
+  vibrationEnabled  Boolean             @default(true)
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@map("notification_preferences")
+}
+
+model Notification {
+  id                String              @id @default(cuid())
+  userId            String
+  
+  type              NotificationType
+  title             String
+  body              String              @db.Text
+  imageUrl          String?
+  
+  channel           NotificationChannel @default(BOTH)
+  priority          NotificationPriority @default(NORMAL)
+  status            NotificationStatus  @default(SCHEDULED)
+  
+  scheduledFor      DateTime?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  openedAt          DateTime?
+  
+  actionUrl         String?
+  actionType        String?
+  actionData        Json?
+  
+  fcmMessageId      String?
+  
+  groupKey          String?
+  
+  metadata          Json?
+  errorMessage      String?
+  
+  isRead            Boolean             @default(false)
+  readAt            DateTime?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  expiresAt         DateTime?
+  
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, status])
+  @@index([userId, isRead])
+  @@index([scheduledFor])
+  @@index([type])
+  @@index([createdAt])
+  @@index([expiresAt])
+  @@map("notifications")
+}
+
+model NotificationTemplate {
+  id                Int                 @id @default(autoincrement())
+  
+  key               String              @unique
+  type              NotificationType
+  
+  titleTemplate     String
+  bodyTemplate      String              @db.Text
+  imageUrl          String?
+  
+  priority          NotificationPriority @default(NORMAL)
+  channel           NotificationChannel @default(BOTH)
+  
+  actionUrl         String?
+  actionType        String?
+  
+  defaultScheduleOffset Int?
+  
+  isActive          Boolean             @default(true)
+  
+  variant           String?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([type, isActive])
+  @@index([key])
+  @@map("notification_templates")
+}
+
+model ScheduledNotification {
+  id                String              @id @default(cuid())
+  userId            String
+  
+  templateKey       String
+  type              NotificationType
+  
+  isRecurring       Boolean             @default(false)
+  frequency         String?
+  daysOfWeek        Int[]               @default([])
+  timeOfDay         String
+  
+  timezone          String              @default("UTC")
+  
+  nextRunAt         DateTime?
+  lastRunAt         DateTime?
+  
+  isActive          Boolean             @default(true)
+  isPaused          Boolean             @default(false)
+  
+  customTitle       String?
+  customBody        String?
+  metadata          Json?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, isActive])
+  @@index([nextRunAt, isActive])
+  @@index([type])
+  @@map("scheduled_notifications")
+}
+
+model NotificationAnalytics {
+  id                String              @id @default(cuid())
+  date              DateTime            @db.Date
+  
+  type              NotificationType
+  platform          String?
+  
+  sent              Int                 @default(0)
+  delivered         Int                 @default(0)
+  opened            Int                 @default(0)
+  dismissed         Int                 @default(0)
+  failed            Int                 @default(0)
+  
+  deliveryRate      Decimal?            @db.Decimal(5, 2)
+  openRate          Decimal?            @db.Decimal(5, 2)
+  
+  actionsPerformed  Int                 @default(0)
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@unique([date, type, platform])
+  @@index([date])
+  @@index([type])
+  @@map("notification_analytics")
+}
+
+model InAppAnnouncement {
+  id                String              @id @default(cuid())
+  
+  title             String
+  message           String              @db.Text
+  imageUrl          String?
+  
+  type              String
+  priority          Int                 @default(0)
+  
+  targetAudience    String              @default("ALL")
+  targetPlatform    String?
+  
+  actionLabel       String?
+  actionUrl         String?
+  
+  startDate         DateTime            @default(now())
+  endDate           DateTime?
+  
+  isActive          Boolean             @default(true)
+  isDismissible     Boolean             @default(true)
+  
+  viewCount         Int                 @default(0)
+  clickCount        Int                 @default(0)
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  dismissals        AnnouncementDismissal[]
+  
+  @@index([isActive, startDate, endDate])
+  @@index([priority])
+  @@map("in_app_announcements")
+}
+
+model AnnouncementDismissal {
+  id                String              @id @default(cuid())
+  userId            String
+  announcementId    String
+  dismissedAt       DateTime            @default(now())
+  
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  announcement      InAppAnnouncement   @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, announcementId])
+  @@index([userId])
+  @@map("announcement_dismissals")
 }

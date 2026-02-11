@@ -33,10 +33,10 @@ export class TasksController {
   }
 
   // ==================== READ (GET) ====================
-  
+
   // IMPORTANT: Specific routes MUST come BEFORE dynamic routes (:id)
   // Otherwise :id will catch these routes
-  
+
   @Get('status')
   @HttpCode(HttpStatus.OK)
   async getTaskStatus(@Request() req) {
@@ -56,16 +56,19 @@ export class TasksController {
         statusCode: HttpStatus.BAD_REQUEST,
       };
     }
-    return this.tasksService.getTasksByDateRange(req.user.id, startDate, endDate);
+    return this.tasksService.getTasksByDateRange(
+      req.user.id,
+      startDate,
+      endDate,
+    );
   }
 
   @Get('history')
   @HttpCode(HttpStatus.OK)
-  async getTaskHistory(
-    @Request() req,
-    @Query('limit') limit?: string,
-  ) {
-    const limitNumber = limit ? Math.min(Math.max(parseInt(limit, 10), 1), 365) : 30;
+  async getTaskHistory(@Request() req, @Query('limit') limit?: string) {
+    const limitNumber = limit
+      ? Math.min(Math.max(parseInt(limit, 10), 1), 365)
+      : 30;
     return this.tasksService.getTaskHistory(req.user.id, limitNumber);
   }
 
@@ -88,7 +91,7 @@ export class TasksController {
   }
 
   // ==================== UPDATE ====================
-  
+
   @Post('complete')
   @HttpCode(HttpStatus.OK)
   async completeTask(@Request() req, @Body() completeTaskDto: CompleteTaskDto) {
@@ -112,7 +115,7 @@ export class TasksController {
   }
 
   // ==================== DELETE ====================
-  
+
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   async deleteTask(@Request() req, @Param('id') taskId: string) {
