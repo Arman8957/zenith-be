@@ -32,3 +32,5 @@ export class AddRestrictedAppDto {
   @IsBoolean()
   isEnabled?: boolean = true;
 }
+
+

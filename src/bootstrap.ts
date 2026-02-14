@@ -146,7 +146,7 @@ export async function bootstrap() {
   Logger.log(`Local: ${url}/api/v1`, 'Bootstrap');
   Logger.log(`Network: ${networkUrl}/api/v1`, 'Bootstrap');
   Logger.log(`Health: ${url}/api/v1/health`, 'Bootstrap');
-  Logger.log(`📚 API Documentation: ${docsUrl}`, 'Bootstrap'); // Updated log for Swagger
+  Logger.log(`API Documentation: ${docsUrl}`, 'Bootstrap'); 
 
   return { app, httpServer };
 }

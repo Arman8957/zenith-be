@@ -558,6 +558,7 @@ export class AppBlockingService {
     };
   }
 
+
   async bulkAddRestrictedApps(userId: string, dto: BulkAddRestrictedAppsDto) {
     const { apps } = dto;
 
@@ -606,6 +607,54 @@ export class AppBlockingService {
       message: `Successfully added ${toCreate.length} new app(s)`,
     };
   }
+
+  async toggleAppEnabled(
+  userId: string,
+  restrictedAppId: string,
+  isEnabled: boolean,
+) {
+  const app = await this.prisma.restrictedApp.findUnique({
+    where: { id: restrictedAppId },
+  });
+
+  if (!app) {
+    throw new NotFoundException(`Restricted app with ID "${restrictedAppId}" not found`);
+  }
+
+  if (app.userId !== userId) {
+    throw new ForbiddenException('You do not have permission to update this app');
+  }
+
+  // Optional: If disabling the app, you might want to expire any active sessions
+  if (!isEnabled) {
+    await this.prisma.appUnlockSession.updateMany({
+      where: {
+        restrictedAppId,
+        isActive: true,
+      },
+      data: {
+        isActive: false,
+      },
+    });
+  }
+
+  const updatedApp = await this.prisma.restrictedApp.update({
+    where: { id: restrictedAppId },
+    data: { isEnabled },
+  });
+
+  return {
+    message: `App ${isEnabled ? 'enabled' : 'disabled'} successfully`,
+    app: {
+      id: updatedApp.id,
+      appName: updatedApp.appName,
+      packageName: updatedApp.packageName,
+      isEnabled: updatedApp.isEnabled,
+    },
+  };
+}
+
+
   //================================app blocking
 
   async getBlockedAppsSimple(

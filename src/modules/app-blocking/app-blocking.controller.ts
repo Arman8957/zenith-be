@@ -27,6 +27,7 @@ import {
   UpdateAppPermissionsDto,
 } from './dto/app-permissions.dto';
 import { PermissionPlatform } from '@prisma/client';
+import { UpdateAppEnabledDto } from './dto/update-enable';
 
 @Controller('app-blocking')
 @UseGuards(JwtAuthGuard)
@@ -80,6 +81,19 @@ export class AppBlockingController {
   @Post('apps')
   async bulkAddApps(@Request() req, @Body() dto: BulkAddRestrictedAppsDto) {
     return this.appBlockingService.bulkAddRestrictedApps(req.user.id, dto);
+  }
+
+  @Patch('restricted-apps/:id/toggle')
+  async toggleAppEnabled(
+    @Request() req,
+    @Param('id') restrictedAppId: string,
+    @Body() updateEnabledDto: UpdateAppEnabledDto,
+  ) {
+    return this.appBlockingService.toggleAppEnabled(
+      req.user.id,
+      restrictedAppId,
+      updateEnabledDto.isEnabled,
+    );
   }
 
   @Get('apps')

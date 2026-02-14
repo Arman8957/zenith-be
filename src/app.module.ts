@@ -21,7 +21,7 @@ import { TasksModule } from './modules/tasks/tasks.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
-      load: [configuration], // Load your configuration
+      load: [configuration], 
     }),
 
     // Rate limiting
@@ -56,7 +56,7 @@ import { TasksModule } from './modules/tasks/tasks.module';
       provide: APP_PIPE,
       useClass: ValidationPipe,
     },
-    // Global response transformer
+   
     {
       provide: APP_INTERCEPTOR,
       useClass: TransformInterceptor,
