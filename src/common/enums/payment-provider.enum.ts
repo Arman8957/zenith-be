@@ -1,0 +1,23 @@
+export enum PaymentProvider {
+  GOOGLE_PLAY = 'GOOGLE_PLAY',
+  APPLE_APPSTORE = 'APPLE_APPSTORE',
+  STRIPE = 'STRIPE',
+  PROMOTIONAL = 'PROMOTIONAL',
+}
+
+export enum TransactionStatus {
+  PENDING = 'PENDING',
+  COMPLETED = 'COMPLETED',
+  FAILED = 'FAILED',
+  REFUNDED = 'REFUNDED',
+  CANCELLED = 'CANCELLED',
+  DISPUTED = 'DISPUTED',
+}
+
+export enum TransactionType {
+  SUBSCRIPTION = 'SUBSCRIPTION',
+  ONE_TIME = 'ONE_TIME',
+  RENEWAL = 'RENEWAL',
+  UPGRADE = 'UPGRADE',
+  REFUND = 'REFUND',
+}

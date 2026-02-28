@@ -1,0 +1,16 @@
+export enum SubscriptionPlan {
+  FREE = 'FREE',
+  PREMIUM_MONTHLY = 'PREMIUM_MONTHLY',
+  PREMIUM_ANNUAL = 'PREMIUM_ANNUAL',
+  LIFETIME = 'LIFETIME',
+}
+
+export enum SubscriptionStatus {
+  ACTIVE = 'ACTIVE',
+  TRIAL = 'TRIAL',
+  EXPIRED = 'EXPIRED',
+  CANCELLED = 'CANCELLED',
+  GRACE_PERIOD = 'GRACE_PERIOD',
+  PAUSED = 'PAUSED',
+  PENDING = 'PENDING',
+}

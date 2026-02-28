@@ -19,6 +19,7 @@ enum UserRole {
   USER
   PREMIUM
   ADMIN
+  // SUPERADMIN
   MODERATOR
   SUPPORT
 }
