@@ -1,5 +1,5 @@
 import { IsString, IsEnum, IsOptional, IsObject } from 'class-validator';
-import { NotificationType, NotificationPriority } from '../../../common/enums/notification-type.enum';
+import { NotificationType, NotificationPriority } from '@prisma/client'; 
 
 export class SendNotificationDto {
   @IsEnum(NotificationType)
@@ -29,5 +29,5 @@ export class SendNotificationDto {
 
   @IsOptional()
   @IsObject()
-  actionData?: Record<string, any>;
+  actionData?: any;
 }
