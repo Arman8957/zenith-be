@@ -14,6 +14,8 @@ import { ValidationPipe } from './common/pipes/validation.pipe';
 import configuration from './config/configuration';
 import { AppBlockingModule } from './modules/app-blocking/app-blocking.module';
 import { TasksModule } from './modules/tasks/tasks.module';
+import { NotificationModule } from './modules/notifications/notification.module';
+import { PaymentModule } from './modules/payment/payment.module';
 
 @Module({
   imports: [
@@ -38,6 +40,9 @@ import { TasksModule } from './modules/tasks/tasks.module';
     AuthModule,
     AppBlockingModule,
     TasksModule,
+    NotificationModule,
+    PaymentAddress,
+    PaymentModule,
   ],
   providers: [
 
