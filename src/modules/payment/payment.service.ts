@@ -7,6 +7,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { google } from 'googleapis';
+import * as iap from 'node-apple-receipt-verify';
 import { 
   SubscriptionPlan, 
   SubscriptionStatus, 
@@ -22,7 +23,7 @@ import { ApplyPromoDto } from './dto/apply-promo.dto';
 import { FEATURE_ACCESS } from '../../common/constants/feature-access.constants';
 import { DateHelper } from '../../common/helpers/date.helper';
 
-const appleReceiptVerify = require('node-app-store-receipt-verify');
+
 
 // Define return types to fix type inference issues
 interface SubscriptionStatusResponse {
@@ -54,6 +55,57 @@ export class PaymentService {
   ) {
     this.initializeGooglePlayBilling();
     this.initializeAppleVerification();
+  }
+
+   private initializeAppleVerification() {
+    iap.config({
+      secret: this.configService.get('APPLE_SHARED_SECRET'),
+      environment: ['production', 'sandbox'],
+      excludeOldTransactions: true,
+    });
+  }
+
+  private async verifyAppleReceipt(receiptData: string) {
+    try {
+      const receipt = await iap.validate({
+        receipt: receiptData,
+        device: 'ios',
+      });
+
+      if (receipt.status !== 0) {
+        return {
+          verified: false,
+          error: `Receipt validation failed with status: ${receipt.status}`,
+        };
+      }
+
+      const latestReceipt = receipt.latest_receipt_info?.[0];
+      
+      if (!latestReceipt) {
+        return {
+          verified: false,
+          error: 'No subscription found in receipt',
+        };
+      }
+
+      return {
+        verified: true,
+        subscription: {
+          startDate: new Date(parseInt(latestReceipt.purchase_date_ms)),
+          expiryDate: new Date(parseInt(latestReceipt.expires_date_ms)),
+          autoRenewing: receipt.auto_renew_status === '1',
+          productId: latestReceipt.product_id,
+          transactionId: latestReceipt.transaction_id,
+          originalTransactionId: latestReceipt.original_transaction_id,
+        },
+      };
+    } catch (error: any) {
+      console.error('Apple receipt verification error:', error);
+      return {
+        verified: false,
+        error: error.message,
+      };
+    }
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -113,56 +165,56 @@ export class PaymentService {
   // APPLE APP STORE
   // ══════════════════════════════════════════════════════════════
 
-  private initializeAppleVerification() {
-    appleReceiptVerify.config({
-      secret: this.configService.get('APPLE_SHARED_SECRET'),
-      environment: ['production', 'sandbox'],
-      excludeOldTransactions: true,
-    });
-  }
+  // private initializeAppleVerification() {
+  //   appleReceiptVerify.config({
+  //     secret: this.configService.get('APPLE_SHARED_SECRET'),
+  //     environment: ['production', 'sandbox'],
+  //     excludeOldTransactions: true,
+  //   });
+  // }
 
-  private async verifyAppleReceipt(receiptData: string) {
-    try {
-      const receipt = await appleReceiptVerify.validate({
-        receipt: receiptData,
-        device: 'ios',
-      });
+  // private async verifyAppleReceipt(receiptData: string) {
+  //   try {
+  //     const receipt = await appleReceiptVerify.validate({
+  //       receipt: receiptData,
+  //       device: 'ios',
+  //     });
 
-      if (receipt.status !== 0) {
-        return {
-          verified: false,
-          error: `Receipt validation failed with status: ${receipt.status}`,
-        };
-      }
+  //     if (receipt.status !== 0) {
+  //       return {
+  //         verified: false,
+  //         error: `Receipt validation failed with status: ${receipt.status}`,
+  //       };
+  //     }
 
-      const latestReceipt = receipt.latest_receipt_info?.[0];
+  //     const latestReceipt = receipt.latest_receipt_info?.[0];
       
-      if (!latestReceipt) {
-        return {
-          verified: false,
-          error: 'No subscription found in receipt',
-        };
-      }
+  //     if (!latestReceipt) {
+  //       return {
+  //         verified: false,
+  //         error: 'No subscription found in receipt',
+  //       };
+  //     }
 
-      return {
-        verified: true,
-        subscription: {
-          startDate: new Date(parseInt(latestReceipt.purchase_date_ms)),
-          expiryDate: new Date(parseInt(latestReceipt.expires_date_ms)),
-          autoRenewing: receipt.auto_renew_status === '1',
-          productId: latestReceipt.product_id,
-          transactionId: latestReceipt.transaction_id,
-          originalTransactionId: latestReceipt.original_transaction_id,
-        },
-      };
-    } catch (error: any) {
-      console.error('Apple receipt verification error:', error);
-      return {
-        verified: false,
-        error: error.message,
-      };
-    }
-  }
+  //     return {
+  //       verified: true,
+  //       subscription: {
+  //         startDate: new Date(parseInt(latestReceipt.purchase_date_ms)),
+  //         expiryDate: new Date(parseInt(latestReceipt.expires_date_ms)),
+  //         autoRenewing: receipt.auto_renew_status === '1',
+  //         productId: latestReceipt.product_id,
+  //         transactionId: latestReceipt.transaction_id,
+  //         originalTransactionId: latestReceipt.original_transaction_id,
+  //       },
+  //     };
+  //   } catch (error: any) {
+  //     console.error('Apple receipt verification error:', error);
+  //     return {
+  //       verified: false,
+  //       error: error.message,
+  //     };
+  //   }
+  // }
 
   // ══════════════════════════════════════════════════════════════
   // MAIN PURCHASE VERIFICATION

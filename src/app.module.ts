@@ -41,7 +41,8 @@ import { PaymentModule } from './modules/payment/payment.module';
     AppBlockingModule,
     TasksModule,
     NotificationModule,
-    PaymentAddress,
+    // PaymentAddress,
+    
     PaymentModule,
   ],
   providers: [

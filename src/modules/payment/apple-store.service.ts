@@ -1,13 +1,8 @@
-// ══════════════════════════════════════════════════════════════
-// APPLE APP STORE SERVICE
-// ══════════════════════════════════════════════════════════════
-// File: src/modules/payment/apple-store.service.ts
 
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as https from 'https';
-
-const appleReceiptVerify = require('node-app-store-receipt-verify');
+import * as appleReceiptVerify from 'node-apple-receipt-verify';
 
 export interface AppleReceipt {
   status: number;

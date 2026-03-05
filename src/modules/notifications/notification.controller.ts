@@ -8,6 +8,8 @@ import {
   Param,
   Query,
   UseGuards,
+  Inject, 
+  forwardRef
 } from '@nestjs/common';
 
 import { FcmService } from './fcm.service';
@@ -18,13 +20,15 @@ import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { ScheduleNotificationDto } from './dto/schedule-notification.dto';
 import { SendNotificationDto } from './dto/send-notification.dto';
 import { TrackAnalyticsDto } from './dto/track-analytics.dto';
+import { NotificationService } from './notification.service';
 import { NotificationType, NotificationPriority } from '@prisma/client';
 
 @Controller('api/v1/notifications')
 @UseGuards(JwtAuthGuard)
 export class NotificationController {
   constructor(
-    private readonly notificationService: NotificationService,
+    @Inject(forwardRef(() => NotificationService))
+    private  notificationService: NotificationService,
     private readonly fcmService: FcmService,
   ) {}
 
@@ -280,304 +284,304 @@ export class NotificationController {
   }
 }
 
-// ══════════════════════════════════════════════════════════════
-// STEP 18: NOTIFICATION SCHEDULER
-// ══════════════════════════════════════════════════════════════
+// // ══════════════════════════════════════════════════════════════
+// // STEP 18: NOTIFICATION SCHEDULER
+// // ══════════════════════════════════════════════════════════════
 
-// File: src/modules/notification/scheduler.service.ts
+// // File: src/modules/notification/scheduler.service.ts
 
-import { Injectable } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
-import { PrismaService } from '../../prisma/prisma.service';
-import { NotificationService } from './notification.service';
-import { DateHelper } from '../../common/helpers/date.helper';
-import { NOTIFICATION_TEMPLATES } from 'src/common/constants/feature-access.constants';
+// import { Injectable } from '@nestjs/common';
+// import { Cron, CronExpression } from '@nestjs/schedule';
+// import { PrismaService } from '../../prisma/prisma.service';
+// import { NotificationService } from './notification.service';
+// import { DateHelper } from '../../common/helpers/date.helper';
+// import { NOTIFICATION_TEMPLATES } from 'src/common/constants/feature-access.constants';
 
-@Injectable()
-export class NotificationSchedulerService {
-  constructor(
-    private prisma: PrismaService,
-    private notificationService: NotificationService,
-  ) {}
+// @Injectable()
+// export class NotificationSchedulerService {
+//   constructor(
+//     private prisma: PrismaService,
+//     private notificationService: NotificationService,
+//   ) {}
 
-  // ══════════════════════════════════════════════════════════════
-  // PROCESS SCHEDULED NOTIFICATIONS (Every minute)
-  // ══════════════════════════════════════════════════════════════
+//   // ══════════════════════════════════════════════════════════════
+//   // PROCESS SCHEDULED NOTIFICATIONS (Every minute)
+//   // ══════════════════════════════════════════════════════════════
 
-  @Cron(CronExpression.EVERY_MINUTE)
-  async processScheduledNotifications() {
-    const now = new Date();
+//   @Cron(CronExpression.EVERY_MINUTE)
+//   async processScheduledNotifications() {
+//     const now = new Date();
 
-    // Find notifications due to be sent
-    const scheduled = await this.prisma.scheduledNotification.findMany({
-      where: {
-        isActive: true,
-        isPaused: false,
-        nextRunAt: { lte: now },
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            streakDays: true,
-          },
-        },
-      },
-    });
+//     // Find notifications due to be sent
+//     const scheduled = await this.prisma.scheduledNotification.findMany({
+//       where: {
+//         isActive: true,
+//         isPaused: false,
+//         nextRunAt: { lte: now },
+//       },
+//       include: {
+//         user: {
+//           select: {
+//             id: true,
+//             streakDays: true,
+//           },
+//         },
+//       },
+//     });
 
-    for (const item of scheduled) {
-      try {
-        // Get template
-        const template = await this.getTemplate(item.templateKey);
+//     for (const item of scheduled) {
+//       try {
+//         // Get template
+//         const template = await this.getTemplate(item.templateKey);
         
-        // Build notification
-        const notification = {
-          type: item.type,
-          title: item.customTitle || template.title,
-          body: item.customBody || template.body,
-          priority: template.priority,
-          actionUrl: template.actionUrl,
-        };
+//         // Build notification
+//         const notification = {
+//           type: item.type,
+//           title: item.customTitle || template.title,
+//           body: item.customBody || template.body,
+//           priority: template.priority,
+//           actionUrl: template.actionUrl,
+//         };
 
-        // Send notification
-        await this.notificationService.sendNotification(
-          item.userId,
-          notification,
-          this.getTemplateVariables(item),
-        );
+//         // Send notification
+//         await this.notificationService.sendNotification(
+//           item.userId,
+//           notification,
+//           this.getTemplateVariables(item),
+//         );
 
-        // Update last run and calculate next run
-        const nextRunAt = this.calculateNextRun(item);
+//         // Update last run and calculate next run
+//         const nextRunAt = this.calculateNextRun(item);
 
-        await this.prisma.scheduledNotification.update({
-          where: { id: item.id },
-          data: {
-            lastRunAt: now,
-            nextRunAt: item.isRecurring ? nextRunAt : null,
-            isActive: item.isRecurring, // Deactivate one-time notifications
-          },
-        });
-      } catch (error) {
-        console.error('Failed to process scheduled notification:', error);
-      }
-    }
+//         await this.prisma.scheduledNotification.update({
+//           where: { id: item.id },
+//           data: {
+//             lastRunAt: now,
+//             nextRunAt: item.isRecurring ? nextRunAt : null,
+//             isActive: item.isRecurring, // Deactivate one-time notifications
+//           },
+//         });
+//       } catch (error) {
+//         console.error('Failed to process scheduled notification:', error);
+//       }
+//     }
 
-    console.log(`Processed ${scheduled.length} scheduled notifications`);
-  }
+//     console.log(`Processed ${scheduled.length} scheduled notifications`);
+//   }
 
-  // ══════════════════════════════════════════════════════════════
-  // SEND DAILY TASK REMINDERS (Every day at 9 AM)
-  // ══════════════════════════════════════════════════════════════
+//   // ══════════════════════════════════════════════════════════════
+//   // SEND DAILY TASK REMINDERS (Every day at 9 AM)
+//   // ══════════════════════════════════════════════════════════════
 
-  @Cron('0 9 * * *') // 9:00 AM daily
-  async sendDailyTaskReminders() {
-    const today = DateHelper.startOfDay(new Date());
+//   @Cron('0 9 * * *') // 9:00 AM daily
+//   async sendDailyTaskReminders() {
+//     const today = DateHelper.startOfDay(new Date());
 
-    // Find users with incomplete tasks
-    const usersWithIncompleteTasks = await this.prisma.user.findMany({
-      where: {
-        isActive: true,
-        tasks: {
-          some: {
-            date: today,
-            isCompleted: false,
-            isEnabled: true,
-          },
-        },
-      },
-      select: {
-        id: true,
-        tasks: {
-          where: {
-            date: today,
-            isEnabled: true,
-          },
-        },
-      },
-    });
+//     // Find users with incomplete tasks
+//     const usersWithIncompleteTasks = await this.prisma.user.findMany({
+//       where: {
+//         isActive: true,
+//         tasks: {
+//           some: {
+//             date: today,
+//             isCompleted: false,
+//             isEnabled: true,
+//           },
+//         },
+//       },
+//       select: {
+//         id: true,
+//         tasks: {
+//           where: {
+//             date: today,
+//             isEnabled: true,
+//           },
+//         },
+//       },
+//     });
 
-    for (const user of usersWithIncompleteTasks) {
-      const incompleteTasks = user.tasks.filter(t => !t.isCompleted);
+//     for (const user of usersWithIncompleteTasks) {
+//       const incompleteTasks = user.tasks.filter(t => !t.isCompleted);
       
-      if (incompleteTasks.length > 0) {
-        await this.notificationService.sendTaskReminder(
-          user.id,
-          incompleteTasks.length,
-        );
-      }
-    }
+//       if (incompleteTasks.length > 0) {
+//         await this.notificationService.sendTaskReminder(
+//           user.id,
+//           incompleteTasks.length,
+//         );
+//       }
+//     }
 
-    console.log(`Sent task reminders to ${usersWithIncompleteTasks.length} users`);
-  }
+//     console.log(`Sent task reminders to ${usersWithIncompleteTasks.length} users`);
+//   }
 
-  // ══════════════════════════════════════════════════════════════
-  // SEND STREAK REMINDERS (Every evening at 8 PM)
-  // ══════════════════════════════════════════════════════════════
+//   // ══════════════════════════════════════════════════════════════
+//   // SEND STREAK REMINDERS (Every evening at 8 PM)
+//   // ══════════════════════════════════════════════════════════════
 
-  @Cron('0 20 * * *') // 8:00 PM daily
-  async sendStreakReminders() {
-    const today = DateHelper.startOfDay(new Date());
+//   @Cron('0 20 * * *') // 8:00 PM daily
+//   async sendStreakReminders() {
+//     const today = DateHelper.startOfDay(new Date());
 
-    // Find users with active streaks who haven't completed tasks today
-    const usersAtRisk = await this.prisma.user.findMany({
-      where: {
-        isActive: true,
-        streakDays: { gt: 0 },
-        tasks: {
-          none: {
-            date: today,
-            isCompleted: true,
-          },
-        },
-      },
-      select: {
-        id: true,
-        streakDays: true,
-      },
-    });
+//     // Find users with active streaks who haven't completed tasks today
+//     const usersAtRisk = await this.prisma.user.findMany({
+//       where: {
+//         isActive: true,
+//         streakDays: { gt: 0 },
+//         tasks: {
+//           none: {
+//             date: today,
+//             isCompleted: true,
+//           },
+//         },
+//       },
+//       select: {
+//         id: true,
+//         streakDays: true,
+//       },
+//     });
 
-    for (const user of usersAtRisk) {
-      await this.notificationService.sendStreakReminder(
-        user.id,
-        user.streakDays,
-      );
-    }
+//     for (const user of usersAtRisk) {
+//       await this.notificationService.sendStreakReminder(
+//         user.id,
+//         user.streakDays,
+//       );
+//     }
 
-    console.log(`Sent streak reminders to ${usersAtRisk.length} users`);
-  }
+//     console.log(`Sent streak reminders to ${usersAtRisk.length} users`);
+//   }
 
-  // ══════════════════════════════════════════════════════════════
-  // SEND WEEKLY REPORTS (Every Sunday at 8 PM)
-  // ══════════════════════════════════════════════════════════════
+//   // ══════════════════════════════════════════════════════════════
+//   // SEND WEEKLY REPORTS (Every Sunday at 8 PM)
+//   // ══════════════════════════════════════════════════════════════
 
-  @Cron('0 20 * * 0') // Sundays at 8:00 PM
-  async sendWeeklyReports() {
-    const weekStart = DateHelper.startOfWeek(new Date());
-    const weekEnd = DateHelper.endOfWeek(new Date());
+//   @Cron('0 20 * * 0') // Sundays at 8:00 PM
+//   async sendWeeklyReports() {
+//     const weekStart = DateHelper.startOfWeek(new Date());
+//     const weekEnd = DateHelper.endOfWeek(new Date());
 
-    // Get all active users
-    const users = await this.prisma.user.findMany({
-      where: {
-        isActive: true,
-      },
-      select: {
-        id: true,
-        dailyStats: {
-          where: {
-            date: {
-              gte: weekStart,
-              lte: weekEnd,
-            },
-          },
-        },
-      },
-    });
+//     // Get all active users
+//     const users = await this.prisma.user.findMany({
+//       where: {
+//         isActive: true,
+//       },
+//       select: {
+//         id: true,
+//         dailyStats: {
+//           where: {
+//             date: {
+//               gte: weekStart,
+//               lte: weekEnd,
+//             },
+//           },
+//         },
+//       },
+//     });
 
-    for (const user of users) {
-      // Calculate total time saved this week
-      const totalTimeSaved = user.dailyStats.reduce(
-        (sum, stat) => sum + stat.totalFocusTime,
-        0,
-      );
+//     for (const user of users) {
+//       // Calculate total time saved this week
+//       const totalTimeSaved = user.dailyStats.reduce(
+//         (sum, stat) => sum + stat.totalFocusTime,
+//         0,
+//       );
 
-      const timeSavedHours = Math.round(totalTimeSaved / 3600 * 10) / 10;
+//       const timeSavedHours = Math.round(totalTimeSaved / 3600 * 10) / 10;
 
-      await this.notificationService.sendWeeklyReport(
-        user.id,
-        timeSavedHours,
-      );
-    }
+//       await this.notificationService.sendWeeklyReport(
+//         user.id,
+//         timeSavedHours,
+//       );
+//     }
 
-    console.log(`Sent weekly reports to ${users.length} users`);
-  }
+//     console.log(`Sent weekly reports to ${users.length} users`);
+//   }
 
-  // ══════════════════════════════════════════════════════════════
-  // CHECK FOR TRIAL ENDING (Every day at 10 AM)
-  // ══════════════════════════════════════════════════════════════
+//   // ══════════════════════════════════════════════════════════════
+//   // CHECK FOR TRIAL ENDING (Every day at 10 AM)
+//   // ══════════════════════════════════════════════════════════════
 
-  @Cron('0 10 * * *') // 10:00 AM daily
-  async checkTrialEnding() {
-    const twoDaysFromNow = DateHelper.addDays(new Date(), 2);
+//   @Cron('0 10 * * *') // 10:00 AM daily
+//   async checkTrialEnding() {
+//     const twoDaysFromNow = DateHelper.addDays(new Date(), 2);
 
-    // Find users whose trial ends in 2 days
-    const trialEndingUsers = await this.prisma.subscription.findMany({
-      where: {
-        status: 'TRIAL',
-        trialEndsAt: {
-          gte: new Date(),
-          lte: twoDaysFromNow,
-        },
-      },
-      include: {
-        user: true,
-      },
-    });
+//     // Find users whose trial ends in 2 days
+//     const trialEndingUsers = await this.prisma.subscription.findMany({
+//       where: {
+//         status: 'TRIAL',
+//         trialEndsAt: {
+//           gte: new Date(),
+//           lte: twoDaysFromNow,
+//         },
+//       },
+//       include: {
+//         user: true,
+//       },
+//     });
 
-    for (const subscription of trialEndingUsers) {
-      const daysRemaining = DateHelper.daysDifference(
-        subscription.trialEndsAt!,
-        new Date(),
-      );
+//     for (const subscription of trialEndingUsers) {
+//       const daysRemaining = DateHelper.daysDifference(
+//         subscription.trialEndsAt!,
+//         new Date(),
+//       );
 
-      await this.notificationService.sendNotification(
-        subscription.userId,
-        {
-          type: 'SUBSCRIPTION' as any,
-          title: `Trial ending in ${daysRemaining} days`,
-          body: 'Upgrade to Premium to keep your unlimited access!',
-          priority: 'HIGH' as any,
-          actionUrl: 'zenith://subscription/plans',
-        },
-      );
-    }
+//       await this.notificationService.sendNotification(
+//         subscription.userId,
+//         {
+//           type: 'SUBSCRIPTION' as any,
+//           title: `Trial ending in ${daysRemaining} days`,
+//           body: 'Upgrade to Premium to keep your unlimited access!',
+//           priority: 'HIGH' as any,
+//           actionUrl: 'zenith://subscription/plans',
+//         },
+//       );
+//     }
 
-    console.log(`Sent trial ending reminders to ${trialEndingUsers.length} users`);
-  }
+//     console.log(`Sent trial ending reminders to ${trialEndingUsers.length} users`);
+//   }
 
-  // ══════════════════════════════════════════════════════════════
-  // HELPER METHODS
-  // ══════════════════════════════════════════════════════════════
+//   // ══════════════════════════════════════════════════════════════
+//   // HELPER METHODS
+//   // ══════════════════════════════════════════════════════════════
 
-  private async getTemplate(templateKey: string) {
-    const template = await this.prisma.notificationTemplate.findUnique({
-      where: { key: templateKey },
-    });
+//   private async getTemplate(templateKey: string) {
+//     const template = await this.prisma.notificationTemplate.findUnique({
+//       where: { key: templateKey },
+//     });
 
-    if (!template) {
-      // Fallback to hardcoded templates
-      return (NOTIFICATION_TEMPLATES as any)[templateKey] || {
-        title: 'Notification',
-        body: 'You have a notification',
-        priority: 'NORMAL',
-      };
-    }
+//     if (!template) {
+//       // Fallback to hardcoded templates
+//       return (NOTIFICATION_TEMPLATES as any)[templateKey] || {
+//         title: 'Notification',
+//         body: 'You have a notification',
+//         priority: 'NORMAL',
+//       };
+//     }
 
-    return template;
-  }
+//     return template;
+//   }
 
-  private getTemplateVariables(scheduled: any) {
-    return {
-      userName: scheduled.user?.name || 'there',
-      streakDays: scheduled.user?.streakDays || 0,
-    };
-  }
+//   private getTemplateVariables(scheduled: any) {
+//     return {
+//       userName: scheduled.user?.name || 'there',
+//       streakDays: scheduled.user?.streakDays || 0,
+//     };
+//   }
 
-  private calculateNextRun(scheduled: any): Date {
-    if (!scheduled.isRecurring) {
-      return scheduled.nextRunAt;
-    }
+//   private calculateNextRun(scheduled: any): Date {
+//     if (!scheduled.isRecurring) {
+//       return scheduled.nextRunAt;
+//     }
 
-    const [hours, minutes] = scheduled.timeOfDay.split(':').map(Number);
-    let nextRun = DateHelper.addDays(new Date(), 1);
-    nextRun.setHours(hours, minutes, 0, 0);
+//     const [hours, minutes] = scheduled.timeOfDay.split(':').map(Number);
+//     let nextRun = DateHelper.addDays(new Date(), 1);
+//     nextRun.setHours(hours, minutes, 0, 0);
 
-    // If specific days of week
-    if (scheduled.daysOfWeek && scheduled.daysOfWeek.length > 0) {
-      while (!scheduled.daysOfWeek.includes(nextRun.getDay())) {
-        nextRun = DateHelper.addDays(nextRun, 1);
-      }
-    }
+//     // If specific days of week
+//     if (scheduled.daysOfWeek && scheduled.daysOfWeek.length > 0) {
+//       while (!scheduled.daysOfWeek.includes(nextRun.getDay())) {
+//         nextRun = DateHelper.addDays(nextRun, 1);
+//       }
+//     }
 
-    return nextRun;
-  }
-}
+//     return nextRun;
+//   }
+// }

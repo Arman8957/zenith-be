@@ -72,7 +72,7 @@ export async function bootstrap() {
   // ────── SWAGGER DOCUMENTATION ──────
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Zenith API') // Your API title
-    .setDescription('The Zenith API description') // Your API description
+    .setDescription('The Zenith API description') 
     .setVersion('1.0')
     // Add a server entry, using the global prefix and version
     .addServer(

@@ -6,6 +6,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FcmService } from './fcm.service';
+import { NOTIFICATION_TEMPLATES } from '../../common/constants/feature-access.constants';
 import {
   NotificationType,
   NotificationPriority,
@@ -17,7 +18,7 @@ import { ScheduleNotificationDto } from './dto/schedule-notification.dto';
 import { SendNotificationDto } from './dto/send-notification.dto';
 import { DateHelper } from '../../common/helpers/date.helper';
 import { replaceTemplateVars } from '../../common/helpers/template.helper';
-import { NOTIFICATION_TEMPLATES } from 'src/common/constants/feature-access.constants';
+// import { NOTIFICATION_TEMPLATES } from 'src/common/constants/feature-access.constants';
 // FIX: Import from correct path
 
 @Injectable()
