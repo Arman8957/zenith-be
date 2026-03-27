@@ -23,7 +23,7 @@ import { TrackAnalyticsDto } from './dto/track-analytics.dto';
 import { NotificationService } from './notification.service';
 import { NotificationType, NotificationPriority } from '@prisma/client';
 
-@Controller('api/v1/notifications')
+@Controller('notifications')
 @UseGuards(JwtAuthGuard)
 export class NotificationController {
   constructor(

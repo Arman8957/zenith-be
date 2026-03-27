@@ -16,6 +16,7 @@ import { AppBlockingModule } from './modules/app-blocking/app-blocking.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { NotificationModule } from './modules/notifications/notification.module';
 import { PaymentModule } from './modules/payment/payment.module';
+import { InsightsModule } from './modules/insights/insights.module';
 
 @Module({
   imports: [
@@ -23,7 +24,7 @@ import { PaymentModule } from './modules/payment/payment.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
-      load: [configuration], 
+      load: [configuration],
     }),
 
     // Rate limiting
@@ -40,13 +41,13 @@ import { PaymentModule } from './modules/payment/payment.module';
     AuthModule,
     AppBlockingModule,
     TasksModule,
+    InsightsModule,
     NotificationModule,
     // PaymentAddress,
-    
+
     PaymentModule,
   ],
   providers: [
-
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
@@ -62,7 +63,7 @@ import { PaymentModule } from './modules/payment/payment.module';
       provide: APP_PIPE,
       useClass: ValidationPipe,
     },
-   
+
     {
       provide: APP_INTERCEPTOR,
       useClass: TransformInterceptor,
